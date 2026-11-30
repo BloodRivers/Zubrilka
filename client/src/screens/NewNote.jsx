@@ -6,10 +6,11 @@ import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 import { useAlert } from "../components/Alert";
 import Button from "../components/Button";
+import SizeSlider from "../components/SizeSlider";
 import UseTextbook from "../components/UseTextbook";
 import { plural } from "../utils";
 import { createNote } from "../api/firestore";
-import { ocrNotePhotos, structureNote } from "../api/backend";
+import { ocrNotePhotos, structureNote, SUMMARY_SIZES } from "../api/backend";
 import { classifyAttachFile, extractPdfText, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../api/files";
 import { onAIStatus, aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
 
@@ -59,6 +60,7 @@ export default function NewNote() {
   const [links, setLinks] = useState("");
   const [titleMode, setTitleMode] = useState("ai");
   const [customTitle, setCustomTitle] = useState("");
+  const [summarySize, setSummarySize] = useState("standard");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const fileRef = useRef(null);
@@ -175,8 +177,10 @@ export default function NewNote() {
 
       const parsed = await structureNote(transcript, {
         keepSourceText: docs.length > 0 || transcript.length > 10000,
+        size: summarySize,
       });
-      if (!parsed.text?.trim()) {
+      const keepAll = summarySize === "full";
+      if (!(keepAll ? transcript : parsed.text)?.trim()) {
         const e = new Error("Не удалось разобрать конспект — попробуй ещё раз или поправь текст");
         e.isParse = true;
         throw e;
@@ -188,16 +192,18 @@ export default function NewNote() {
       if (titleMode === "custom") title = customTitle.trim() || fallback;
 
       // Ссылки на учебник не гоним через ИИ — он их перепишет.
-      const finalText = links ? `${parsed.text.trimEnd()}\n${links}` : parsed.text;
+      const baseText = keepAll ? transcript : parsed.text;
+      const finalText = links ? `${baseText.trimEnd()}\n${links}` : baseText;
+      const summary = keepAll ? finalText : parsed.summary;
       // Firestore не примет документ больше 1 МБ: текст и конспект уже заняли
       // часть места, картинкам остаётся остаток.
-      const spent = new Blob([finalText, JSON.stringify(parsed.summary || "")]).size;
+      const spent = new Blob([finalText, JSON.stringify(summary || "")]).size;
       await createNote({
         subject_id: subjectId,
         title,
         text: finalText,
         plan: null,
-        summary: parsed.summary,
+        summary,
         retelling: parsed.retelling,
         images: capNoteImages(docs.flatMap((d) => d.images || []), 950_000 - spent),
       });
@@ -316,7 +322,7 @@ export default function NewNote() {
       />
 
       <div style={{ marginBottom: 22 }}>
-        <div style={{ color: t.sub, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 4px 10px" }}>
+        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 4px 10px" }}>
           Название конспекта
         </div>
         {TITLE_OPTS.map(optionRow)}
@@ -343,7 +349,7 @@ export default function NewNote() {
         )}
       </div>
 
-      <div style={{ color: t.sub, fontSize: 13, textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 4px 10px" }}>
+      <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 4px 10px" }}>
         Файлы
       </div>
       <button
@@ -457,6 +463,13 @@ export default function NewNote() {
         }}
       />
 
+      <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "14px 4px 0" }}>Объём конспекта</div>
+      <SizeSlider
+        options={Object.entries(SUMMARY_SIZES).map(([id, s]) => ({ id, label: s.label, hint: s.hint }))}
+        value={summarySize}
+        onChange={setSummarySize}
+        t={t}
+      />
       <Button variant="primary" onClick={submit} disabled={busy || !hasInput} style={{ marginTop: 18 }}>
         {busy ? "Анализирую…" : "Анализировать"}
       </Button>

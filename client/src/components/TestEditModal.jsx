@@ -125,7 +125,6 @@ export default function TestEditModal({ open, testId, title, subjectName, onClos
       <button
         type="button"
         onClick={() => { if (!isOwner) return; sfx.tap(); setIsPublic((p) => !p); }}
-        className="press"
         disabled={!isOwner || busy}
         style={{
           display: "flex",

@@ -17,7 +17,6 @@ import {
   HeartPulse,
   MapPin,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
@@ -596,7 +595,7 @@ function Changelog({ t }) {
           margin: "0 0 10px 4px",
         }}
       >
-        <Sparkles size={15} /> Что нового
+        Что нового
       </div>
       <div
         style={{
@@ -832,7 +831,7 @@ export default function Subjects() {
 
       {!showGhost && (
         <div style={{ marginTop: 24 }}>
-          <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
+          <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
             Сервисы
           </div>
           <div style={{ borderRadius: 18, border: `1px solid ${t.border}`, background: t.surface, padding: "0 16px" }}>

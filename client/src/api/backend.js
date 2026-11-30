@@ -90,6 +90,13 @@ export function normalizeSummary(summary) {
     .filter((s) => s.body);
 }
 
+export const SUMMARY_SIZES = {
+  brief: { label: "Кратко", hint: "только ключевое, без деталей", prompt: "summary: 3–4 блока, только определения, формулы и выводы, без примеров." },
+  standard: { label: "Стандарт", hint: "сбалансированный конспект", prompt: "" },
+  detailed: { label: "Подробно", hint: "почти весь материал", prompt: "summary: 8–12 блоков, сохраняй примеры, условия и все важные детали исходника; сокращай только повторы." },
+  full: { label: "Сохранить всё", hint: "весь текст без сокращений", prompt: "Поле summary верни пустым массивом — весь текст сохраним отдельно." },
+};
+
 export const ALL_TEST_MODES = ["single", "multi", "quizlet", "match", "written"];
 const Q_MAX = 120;
 const OPT_MAX = 60;
@@ -396,12 +403,14 @@ async function ocrFromPhotos(imageDataUrl) {
 /**
  * Структурировать уже готовый текст конспекта (фото/PDF/txt/ручной ввод).
  * @param {string} transcript
- * @param {{ keepSourceText?: boolean }} [opts]
+ * @param {{ keepSourceText?: boolean, size?: string }} [opts]
  *   keepSourceText — сохранить полный исходник в note.text (для PDF/файлов),
  *   ИИ заполняет только title/plan/retelling.
+ *   size — объём summary из SUMMARY_SIZES; full — не сжимать исходник.
  */
 export async function structureNote(transcript, opts = {}) {
   const keepSourceText = Boolean(opts.keepSourceText);
+  const volume = SUMMARY_SIZES[opts.size]?.prompt || "";
   const text = collapseRepeats(String(transcript || "").trim());
   if (text.length < 20) {
     throw new Error("Слишком мало текста для анализа — добавь файл, фото или вставь текст");
@@ -413,7 +422,7 @@ export async function structureNote(transcript, opts = {}) {
   const structured = await aiJSON({
     name: "structure-note",
     system: big ? SYSTEM_STRUCTURE_META : SYSTEM_STRUCTURE,
-    prompt: `Собери JSON по этому транскрипту. Не добавляй ничего от себя.\n\n${text}`,
+    prompt: `Собери JSON по этому транскрипту. Не добавляй ничего от себя.${volume ? `\nВажно: ${volume}` : ""}\n\n${text}`,
   });
 
   if (big) {

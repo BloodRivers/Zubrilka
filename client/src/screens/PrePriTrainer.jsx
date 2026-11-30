@@ -127,7 +127,7 @@ export default function PrePriTrainer() {
               )}
               {g.exceptions?.length > 0 && (
                 <div style={{ marginTop: 12, padding: "11px 12px", borderRadius: 14, border: `1px solid ${t.danger}`, background: t.dangerTint }}>
-                  <div style={{ color: t.danger, fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", marginBottom: 8, textTransform: "uppercase" }}>
+                  <div style={{ color: t.danger, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", marginBottom: 8, textTransform: "uppercase" }}>
                     Исключения
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

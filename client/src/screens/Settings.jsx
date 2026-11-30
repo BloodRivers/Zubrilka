@@ -75,6 +75,7 @@ const row = (t) => ({
 const sectionTitle = (t, extra = {}) => ({
   color: t.sub,
   fontSize: 13,
+  fontWeight: 600,
   textTransform: "uppercase",
   letterSpacing: "0.08em",
   margin: "18px 0 8px 4px",
@@ -206,7 +207,6 @@ export default function Settings({ isGuest }) {
 
       <button
         type="button"
-        className="press"
         onClick={() => { const next = !sfxOn; setSfxEnabled(next); if (next) sfx.tap(); }}
         style={{
           width: "100%",
@@ -224,7 +224,6 @@ export default function Settings({ isGuest }) {
 
       <button
         type="button"
-        className="press"
         onClick={() => setSnowEnabled(!snowEnabled)}
         style={{
           width: "100%",

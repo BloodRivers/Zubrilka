@@ -147,7 +147,7 @@ export default function SpeechStylesTrainer() {
       ) : (
         <div style={{ padding: "28px 18px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, textAlign: "center" }}>
           {!verdict && <div style={{ color: t.sub, fontSize: 13, marginBottom: 14 }}>Определи стиль по фрагменту</div>}
-          <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>{current.focus}</div>
+          <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>{current.focus}</div>
           <div style={{ color: t.text, fontSize: 19, fontWeight: 700, lineHeight: 1.5, marginBottom: 22 }}>{current.text}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {optionsRef.current.map((styleId) => {

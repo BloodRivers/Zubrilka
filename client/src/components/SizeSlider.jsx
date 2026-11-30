@@ -1,0 +1,149 @@
+import { useRef, useState } from "react";
+import { EASE } from "../theme/theme";
+
+export default function SizeSlider({ options, value, onChange, t }) {
+  const trackRef = useRef(null);
+  const initIdx = Math.max(0, options.findIndex((o) => o.id === value));
+  const [live, setLive] = useState(false);
+  const [idx, setIdxState] = useState(initIdx);
+  const idxRef = useRef(initIdx);
+
+  const count = options.length;
+  const active = options[idx] || options[0];
+  const pct = (count > 1 ? idx / (count - 1) : 0) * 100;
+  const stream = idx === count - 1;
+
+  const setIdx = (v) => {
+    idxRef.current = v;
+    setIdxState(v);
+  };
+
+  const posFromEvent = (e) => {
+    const rect = trackRef.current.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    return Math.round(frac * (count - 1));
+  };
+
+  const down = (e) => {
+    e.preventDefault();
+    setLive(true);
+    trackRef.current.setPointerCapture(e.pointerId);
+    setIdx(posFromEvent(e));
+  };
+  const move = (e) => {
+    if (!live) return;
+    setIdx(posFromEvent(e));
+  };
+  const up = () => {
+    if (!live) return;
+    setLive(false);
+    onChange(options[idxRef.current].id);
+  };
+
+  return (
+    <div style={{ margin: "14px 0 22px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <div
+          ref={trackRef}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          style={{ position: "relative", flex: 1, height: 40, cursor: "pointer", touchAction: "none" }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: 0,
+              right: 0,
+              height: 16,
+              transform: "translateY(-50%)",
+              borderRadius: 999,
+              background: t.raised,
+              border: `1px solid ${t.border}`,
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: 0,
+              width: `${pct}%`,
+              height: 16,
+              transform: "translateY(-50%)",
+              borderRadius: 999,
+              background: t.invBg,
+              overflow: "hidden",
+              transition: live ? "none" : `width 220ms ${EASE}`,
+            }}
+          >
+            {stream && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  background: "linear-gradient(90deg, transparent, rgba(59,130,246,0.95), transparent)",
+                  animation: "stream 1.6s linear infinite",
+                  pointerEvents: "none",
+                }}
+              />
+            )}
+          </div>
+          {count > 1 && options.map((o, i) => (
+            <div
+              key={o.id}
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: `${(i / (count - 1)) * 100}%`,
+                width: 2,
+                height: 8,
+                transform: "translate(-50%, -50%)",
+                borderRadius: 2,
+                background: i <= idx ? t.inv : t.border,
+                opacity: i < idx ? 0.5 : 1,
+                pointerEvents: "none",
+              }}
+            />
+          ))}
+          <div
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: `${pct}%`,
+              width: 28,
+              height: 28,
+              transform: "translate(-50%, -50%)",
+              borderRadius: 999,
+              background: "#fff",
+              boxShadow: "0 3px 12px rgba(0,0,0,0.25)",
+              border: `1px solid ${t.border}`,
+              transition: live ? "none" : `left 220ms ${EASE}`,
+              pointerEvents: "none",
+            }}
+          />
+        </div>
+        <div
+          key={active.id}
+          className="swap"
+          style={{
+            width: 118,
+            flexShrink: 0,
+            fontSize: 14,
+            fontWeight: 700,
+            textAlign: "center",
+            color: stream ? "#3B82F6" : t.text,
+            whiteSpace: "nowrap",
+            transition: "color 200ms ease",
+          }}
+        >
+          {active.label}
+        </div>
+      </div>
+      <div key={`hint-${active.id}`} className="swap" style={{ color: t.sub, fontSize: 12.5, marginTop: 10 }}>
+        {active.hint}
+      </div>
+    </div>
+  );
+}

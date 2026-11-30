@@ -342,7 +342,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
           <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
             {categories.map((category) => (
               <div key={category.id} style={{ borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, padding: "18px 18px 14px" }}>
-                {category.group && <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 }}>{category.group}</div>}
+                {category.group && <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>{category.group}</div>}
                 <div style={{ color: t.text, fontSize: 16, fontWeight: 700, marginBottom: 6 }}>{category.title}</div>
                 <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>{category.desc}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -372,7 +372,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
-        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", margin: "18px 0 4px" }}>
+        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "18px 0 4px" }}>
           Выбери уровень
         </div>
         {levels.map((item, i) => (

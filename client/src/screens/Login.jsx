@@ -336,7 +336,7 @@ export default function Login() {
             display: "grid",
             gridTemplateRows: mode === "signup" ? "1fr" : "0fr",
             transition: `grid-template-rows 400ms ${EASE}`,
-            marginBottom: mode === "signup" ? 0 : 12,
+            marginBottom: 12,
           }}
         >
           <div
@@ -362,8 +362,33 @@ export default function Login() {
         </div>
 
         <Button type="submit" disabled={busy}>
-              {busy ? "Погоди…" : mode === "login" ? "Войти" : "Создать аккаунт"}
-            </Button>
+          {busy ? "Погоди…" : mode === "login" ? "Войти" : "Создать аккаунт"}
+        </Button>
+
+        <button
+          type="button"
+          className="press"
+          onClick={() => setMode("reset")}
+          style={{
+            marginTop: 12,
+            width: "100%",
+            textAlign: "center",
+            background: "none",
+            border: "none",
+            color: t.sub,
+            fontSize: 14,
+            fontWeight: 600,
+            fontFamily: "inherit",
+            cursor: "pointer",
+            opacity: mode === "login" ? 1 : 0,
+            pointerEvents: mode === "login" ? "auto" : "none",
+            transition: "opacity 260ms ease",
+          }}
+          tabIndex={mode === "login" ? 0 : -1}
+          aria-hidden={mode !== "login"}
+        >
+          Не помню пароль
+        </button>
           </>
         )}
 
@@ -418,27 +443,6 @@ export default function Login() {
           </>
         )}
 
-        {mode === "login" && (
-          <button
-            type="button"
-            className="press"
-            onClick={() => setMode("reset")}
-            style={{
-              marginTop: 12,
-              width: "100%",
-              textAlign: "center",
-              background: "none",
-              border: "none",
-              color: t.sub,
-              fontSize: 14,
-              fontWeight: 600,
-              fontFamily: "inherit",
-              cursor: "pointer",
-            }}
-          >
-            Не помню пароль
-          </button>
-        )}
       </form>
 
       <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "18px 0", ...anim(300) }}>

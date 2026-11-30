@@ -24,7 +24,6 @@ function ToggleRow({ label, hint, on, onToggle, t, style }) {
     <button
       type="button"
       onClick={() => { sfx.tap(); onToggle(); }}
-      className="press"
       style={{
         display: "flex",
         alignItems: "center",

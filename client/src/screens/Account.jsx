@@ -25,6 +25,7 @@ const row = (t) => ({
 const sectionTitle = (t, first = false) => ({
   color: t.sub,
   fontSize: 13,
+  fontWeight: 600,
   textTransform: "uppercase",
   letterSpacing: "0.08em",
   margin: first ? "4px 0 8px 4px" : "22px 0 8px 4px",
