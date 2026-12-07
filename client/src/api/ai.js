@@ -4,6 +4,7 @@ export const DEFAULT_MODEL = "google/gemini-3.5-flash-lite";
 
 export const MODEL_OPTIONS = [
   { v: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
+  { v: "qwen/qwen4-35b-a3b", label: "Qwen4 35B A3B" },
 ];
 
 /** Максимум ИИ-запросов на человека в календарный день. */
@@ -300,7 +301,11 @@ function finishReasonOf(data) {
   return choice?.finish_reason ?? choice?.finishReason ?? null;
 }
 
-async function postChat(bodyObj) {
+function abortError() {
+  return Object.assign(new Error("Генерация отменена"), { name: "AbortError" });
+}
+
+async function postChat(bodyObj, signal) {
   let res;
   try {
     res = await fetch(API_BASE, {
@@ -310,8 +315,10 @@ async function postChat(bodyObj) {
         Authorization: `Bearer ${getApiKey()}`,
       },
       body: JSON.stringify(bodyObj),
+      signal,
     });
   } catch (err) {
+    if (signal?.aborted) throw abortError();
     throw new Error(networkHint(err));
   }
   const raw = await res.text();
@@ -331,12 +338,14 @@ async function callPolza({
   maxTokens,
   name = "ai",
   jsonMode = false,
+  signal,
 }) {
   const KEY = getApiKey();
   const MODEL = getModel();
   if (!KEY) throw new Error("Нет ключа Polza AI — вставь его в Настройках → Модель ИИ");
 
   await reserveAiSlot();
+  if (signal?.aborted) throw abortError();
 
   const localImgs = Array.isArray(imageDataUrl) ? imageDataUrl : imageDataUrl ? [imageDataUrl] : [];
   const imageUrls = [];
@@ -372,7 +381,8 @@ async function callPolza({
 
   for (let a = 0; a < attempts.length; a++) {
     for (const tryN of [1, 2, 3]) {
-      const { res, raw, data } = await postChat(attempts[a]);
+      if (signal?.aborted) throw abortError();
+      const { res, raw, data } = await postChat(attempts[a], signal);
       if (!res.ok) {
         const msg = data?.error?.message || data?.message || `Polza AI ${res.status}`;
         lastErr = new Error(msg);
@@ -382,9 +392,10 @@ async function callPolza({
           emitStatus("Провайдер недоступен — другой маршрут…");
           break;
         }
-        if (![429, 500, 502, 503].includes(res.status)) throw lastErr;
+        if (![408, 429, 500, 502, 503].includes(res.status)) throw lastErr;
         emitStatus(`Polza перегружен — попытка ${tryN}/3…`);
         await new Promise((r) => setTimeout(r, tryN * 1000));
+        if (signal?.aborted) throw abortError();
         continue;
       }
 
@@ -452,6 +463,7 @@ async function callPolza({
         lastErr = e;
         emitStatus(`Сбой ответа — попытка ${tryN}/3…`);
         await new Promise((r) => setTimeout(r, tryN * 800));
+        if (signal?.aborted) throw abortError();
       }
     }
   }

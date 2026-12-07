@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { Check, X, Minus, BookmarkPlus } from "lucide-react";
 import { auth } from "../firebase";
@@ -11,28 +10,41 @@ import AuthorBar from "../components/AuthorBar";
 import MathText from "../components/MathText";
 import { GhostQuiz, useGhostHold } from "../components/Ghost";
 import Button from "../components/Button";
-import SizeSlider from "../components/SizeSlider";
+import Segmented from "../components/Segmented";
+import Dropdown from "../components/Dropdown";
 import SaveToSubjectModal from "../components/SaveToSubjectModal";
 import {
   getNote, getTest, listNotes, getSubject, listResults, saveTest, saveTestResult, listTestsForNotes,
-  listSubjects, copyTestToSubject,
+  listSubjects, copyTestToSubject, deleteTest,
 } from "../api/firestore";
-import { generateTest, normalizeTestPayload, gradeWritten, parseWrittenBatch, TEST_SIZES, writtenQuestionsOf } from "../api/backend";
-import { onAIStatus, aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
+import { generateTest, normalizeTestPayload, gradeWritten, parseWrittenBatch, TEST_SIZES, CONTROL_COUNTS, writtenQuestionsOf } from "../api/backend";
+import { aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
+import { useAiQueue, Spinner } from "../aiQueue";
 import MarkedAnswer from "../components/MarkedAnswer";
 import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
+import { setQuizActive, setScreenTitle } from "../nav";
 import { clearDraft, readDraft, writeDraft } from "../quizDraft";
 
-const GEN_PHRASES = ["Формулирую вопросы…", "Подбираю короткие варианты…", "Собираю квизлет…"];
 const MODE_OPTS = [
-  { id: "single", label: "Один верный ответ", hint: "Как обычный тест: тапнул — и сразу дальше" },
-  { id: "multi", label: "Несколько верных", hint: "Отмечаешь все подходящие, потом «Ответить»" },
+  { id: "single", label: "Один верный ответ", hint: "По вопросу несколько вариантов, верен только один" },
+  { id: "multi", label: "Несколько ответов", hint: "Верных вариантов несколько, выбрать надо все" },
   { id: "quizlet", label: "Квизлет", hint: "Карточки термин ↔ определение" },
-  { id: "match", label: "Сопоставь", hint: "Две колонки: найди связанные пары из конспекта" },
-  { id: "written", label: "Письменный ответ", hint: "Короткий ответ, проверяет ИИ на глазах" },
+  { id: "match", label: "Сопоставление", hint: "Найди пары: понятие и смысл, дату и событие" },
+  { id: "written", label: "Письменный ответ", hint: "Короткий ответ: напиши термин, формулу или дату" },
 ];
 
+const CONTROL_MODES = ["single", "multi", "match", "written"];
+const SCOPES = [
+  { v: "topic", label: "По теме" },
+  { v: "control", label: "Контрольная" },
+  { v: "subject", label: "Весь предмет" },
+];
+const DIFFICULTIES = [
+  { v: "easy", label: "Лёгкие" },
+  { v: "medium", label: "Средние" },
+  { v: "hard", label: "Сложные" },
+];
+const VARIANT_OPTIONS = [1, 2, 3, 4].map((count) => ({ v: count, label: String(count) }));
 const MATCH_ROUND = 4;
 
 function shuffleList(arr) {
@@ -61,8 +73,13 @@ function loadTestBundle(test) {
       match: test?.match || [],
       written: test?.written || null,
     },
-    modes
+    modes,
+    test?.size === "control" ? CONTROL_COUNTS : undefined
   );
+}
+
+function bundleFromVariant(variant, fallbackTest) {
+  return loadTestBundle(variant || fallbackTest);
 }
 
 function testHasContent(bundle) {
@@ -74,7 +91,7 @@ function testHasContent(bundle) {
 
 export default function Quiz() {
   const { noteId, testId, mode, subjectId } = useParams();
-  const { t } = useTheme();
+  const { t, theme } = useTheme();
   const { alert } = useAlert();
   const navigate = useNavigate();
   const location = useLocation();
@@ -97,9 +114,12 @@ export default function Quiz() {
   const [phase, setPhase] = useState("ready");
   const [modes, setModes] = useState(["single"]);
   const [size, setSize] = useState("standard");
-  const [generating, setGenerating] = useState(false);
-  const [status, setStatus] = useState(null);
-  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [variantCount, setVariantCount] = useState(1);
+  const [difficulty, setDifficulty] = useState("medium");
+  const [scope, setScope] = useState("topic");
+  const [controlNotes, setControlNotes] = useState([]);
+  const [selectedNoteIds, setSelectedNoteIds] = useState(null);
+  const [controlSelectedNoteIds, setControlSelectedNoteIds] = useState([]);
   const [sourceTest, setSourceTest] = useState(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [subjects, setSubjects] = useState([]);
@@ -117,6 +137,8 @@ export default function Quiz() {
   const forceCreate = Boolean(location.state?.create);
 
   const testIdRef = useRef(null);
+  const variantIndexRef = useRef(1);
+  const weakTopicsRef = useRef(null);
   const noteIdsRef = useRef([]);
   const titleRef = useRef("");
   const subjectIdRef = useRef(subjectId || null);
@@ -128,18 +150,31 @@ export default function Quiz() {
   const marksRef = useRef([]);
   const matchOkRef = useRef([]);
 
-  useEffect(() => onAIStatus(setStatus), []);
-  useEffect(() => {
-    if (!generating) return undefined;
-    const iv = setInterval(() => setPhraseIdx((i) => i + 1), 1500);
-    return () => clearInterval(iv);
-  }, [generating]);
+  const { enqueue, activeFor } = useAiQueue();
+  const control = scope !== "topic";
+  const pendingIds = pendingRef.current?.ids || [];
+  const chosenIds = scope === "subject"
+    ? controlNotes.length
+      ? controlNotes.map((n) => n.id)
+      : pendingIds
+    : scope === "control"
+      ? selectedNoteIds ?? []
+      : (selectedNoteIds?.slice(0, 1).length ? selectedNoteIds.slice(0, 1) : pendingIds.slice(0, 1));
+  const genKey = chosenIds.length
+    ? `test:${chosenIds.join(",")}:${modes.join(",")}:${control ? "control" : size}:${variantCount}:${difficulty}`
+    : null;
+  const generating = Boolean(genKey && activeFor(genKey));
 
   useEffect(() => {
     const active = phase === "ready" && Boolean(bundle);
     setQuizActive(active);
     return () => setQuizActive(false);
   }, [phase, bundle]);
+
+  useEffect(() => {
+    if (!testId) setScreenTitle(scope === "topic" ? "Тест" : "Контрольная");
+  }, [testId, scope]);
+
 
   const startBundle = (b, opts = {}) => {
     let next = b;
@@ -148,6 +183,7 @@ export default function Quiz() {
     if (opts.title) titleRef.current = opts.title;
     if (opts.subjectId) subjectIdRef.current = opts.subjectId;
     if (opts.noteText) noteTextRef.current = opts.noteText;
+    variantIndexRef.current = Number(opts.variantIndex) || 1;
 
     let qs = next.questions || [];
     if (opts.weakTopics?.length) {
@@ -225,8 +261,10 @@ export default function Quiz() {
         if (testId) {
           const test = await getTest(testId);
           setSourceTest(test || null);
+          setScreenTitle(test?.size === "control" ? "Контрольная" : "Тест");
           const results = await listResults().catch(() => []);
           const latest = results.find((r) => r.test_id === testId);
+          weakTopicsRef.current = mode === "weak" ? latest?.weak_topics || null : null;
           const b = loadTestBundle(test);
           if (!testHasContent(b)) {
             const ids = test?.note_ids || [];
@@ -239,8 +277,21 @@ export default function Quiz() {
                 subjectId: test?.subject_id || notes[0]?.subject_id || null,
               };
               subjectIdRef.current = pendingRef.current.subjectId;
+              setScope(ids.length > 1 ? "control" : "topic");
+              if (ids.length > 1) {
+                setModes(CONTROL_MODES);
+                setSize("control");
+                setControlNotes(notes);
+                setSelectedNoteIds([]);
+              }
               setPhase("new-test");
             }
+            return;
+          }
+          const variants = Array.isArray(test?.variants) && test.variants.length ? test.variants : [test];
+          const variantCountForTest = Math.max(1, Number(test?.variant_count) || variants.length || 1);
+          if (variantCountForTest > 1) {
+            setPhase("pick-variant");
             return;
           }
           startBundle(b, {
@@ -248,7 +299,8 @@ export default function Quiz() {
             noteIds: test?.note_ids || [],
             title: test?.title || "",
             subjectId: test?.subject_id || null,
-            weakTopics: mode === "weak" ? latest?.weak_topics || null : null,
+            variantIndex: 1,
+            weakTopics: weakTopicsRef.current,
             draft: readDraft(testId, mode),
           });
           if (writtenQuestionsOf(b.written).length) {
@@ -264,6 +316,10 @@ export default function Quiz() {
           noteTextRef.current = subjNotes.map((n) => n.text || n.retelling || "").join("\n\n");
           if (!ids.length) return;
           pendingRef.current = { ids, notes: subjNotes, label: subject?.name || "Конспект", subjectId };
+          setScope("subject");
+          setModes(CONTROL_MODES);
+          setSize("control");
+          setControlNotes(subjNotes);
           const list = (await listTestsForNotes(ids).catch(() => []))
             .filter((t) => testHasContent(loadTestBundle(t)));
           setExistingTests(list);
@@ -279,6 +335,7 @@ export default function Quiz() {
             label: note?.title || "Конспект",
             subjectId: note?.subject_id || null,
           };
+          setScope("topic");
           if (forceCreate) {
             setExistingTests([]);
             setPhase("new-test");
@@ -296,6 +353,8 @@ export default function Quiz() {
       }
     })();
   }, [noteId, testId, mode, subjectId, forceCreate]);
+
+  useEffect(() => () => setScreenTitle(null), []);
 
   useEffect(() => {
     if (!testId || phase !== "ready" || !bundle) return;
@@ -333,50 +392,126 @@ export default function Quiz() {
   };
 
   const toggleMode = (id) => {
+    if (control && id === "quizlet") return;
     setModes((prev) => {
       if (prev.includes(id)) return prev.length === 1 ? prev : prev.filter((m) => m !== id);
       return [...prev, id];
     });
   };
 
-  const generate = async () => {
+  const chooseScope = (next) => {
+    setScope(next);
+    setSelectedNoteIds(next === "control" ? controlSelectedNoteIds : null);
+    if (next === "topic") {
+      setModes(["single"]);
+      setSize("standard");
+      setControlNotes([]);
+      return;
+    }
+    setModes(CONTROL_MODES);
+    setSize("control");
+    const pending = pendingRef.current;
+    setControlNotes((pending?.notes || []).filter(Boolean));
+    if (pending?.subjectId) {
+      listNotes(pending.subjectId)
+        .then((list) => { if (list?.length) setControlNotes(list); })
+        .catch(() => {});
+    }
+  };
+
+  const toggleNote = (id) => {
+    if (scope === "topic") {
+      setSelectedNoteIds([id]);
+      return;
+    }
+    const current = selectedNoteIds || [];
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    setSelectedNoteIds(next);
+    if (scope === "control") setControlSelectedNoteIds(next);
+  };
+
+  const generate = () => {
     if (generating) return;
     const pending = pendingRef.current;
-    if (!pending?.ids?.length) { navigate("/"); return; }
+    const ids = chosenIds;
+    if (!ids?.length) { alert("Выбери хотя бы одну тему"); return; }
     if (!modes.length) { alert("Выбери хотя бы один тип заданий"); return; }
-    setGenerating(true);
-    noteTextRef.current = (pending.notes || []).map((n) => n.text || n.retelling || "").join("\n\n");
-    try {
-      const gen = await generateTest(pending.ids, { modes, size });
-      const b = normalizeTestPayload(gen, modes);
-      if (!testHasContent(b)) throw new Error("Пустой тест");
-      const saved = await saveTest({
-        note_ids: pending.ids,
-        type: "mixed",
-        size,
-        modes: b.modes,
-        questions: b.questions,
-        quizlet: b.quizlet,
-        match: b.match,
-        written: b.written,
-        subject_id: pending.subjectId || subjectIdRef.current,
-        title: pending.label,
-      });
-      if (!saved?.id) throw new Error("Не удалось сохранить тест");
-      noteTextRef.current = (pending.notes || []).map((n) => n.text || n.retelling || "").join("\n\n");
-      startBundle(b, {
-        testId: saved.id,
-        noteIds: pending.ids,
-        title: pending.label,
-        subjectId: pending.subjectId || subjectIdRef.current,
-        noteText: noteTextRef.current,
-      });
-    } catch (err) {
-      console.error("[quiz] generate:", err);
-      alert(err?.message || "Не удалось сгенерировать тест");
-    } finally {
-      setGenerating(false);
-    }
+    enqueue({
+      key: `test:${ids.join(",")}:${modes.join(",")}:${control ? "control" : size}:${variantCount}:${difficulty}`,
+      label: `Тест «${pending?.label || ""}»`,
+      run: async ({ signal, reportProgress }) => {
+        try {
+          const ensureActive = () => {
+            if (signal.aborted) throw Object.assign(new Error("Генерация отменена"), { name: "AbortError" });
+          };
+          let notes = (pending?.notes || []).filter((n) => ids.includes(n.id));
+          if (notes.length < ids.length) {
+            const missing = ids.filter((id) => !notes.some((n) => n.id === id));
+            const extra = await Promise.all(missing.map((id) => getNote(id).catch(() => null)));
+            notes = [...notes, ...extra.filter(Boolean)];
+          }
+          noteTextRef.current = notes.map((n) => n.text || n.retelling || "").join("\n\n");
+          const generatedVariants = [];
+          for (let i = 0; i < variantCount; i++) {
+            ensureActive();
+            const segment = 85 / variantCount;
+            const baseProgress = i * segment;
+            let elapsedSeconds = 0;
+            reportProgress(Math.round(baseProgress), `Вариант ${i + 1} из ${variantCount}`);
+            const progressTimer = setInterval(() => {
+              elapsedSeconds += 1;
+              const estimate = baseProgress + Math.min(segment * 0.9, (elapsedSeconds / 30) * segment * 0.9);
+              reportProgress(Math.round(estimate), `Вариант ${i + 1} из ${variantCount}`);
+            }, 1000);
+            let variant;
+            try {
+              variant = await generateTest(ids, { modes, size: control ? "control" : size, control, difficulty, signal });
+            } finally {
+              clearInterval(progressTimer);
+            }
+            ensureActive();
+            if (control) variant.quizlet = [];
+            if (!testHasContent(variant)) throw new Error("Пустой тест");
+            generatedVariants.push(variant);
+            reportProgress(Math.round(((i + 1) / variantCount) * 85), `Готово вариантов: ${i + 1} из ${variantCount}`);
+          }
+          const b = generatedVariants[0];
+          reportProgress(92, "Сохраняю тест…");
+          const saved = await saveTest({
+            note_ids: ids,
+            type: "mixed",
+            size: control ? "control" : size,
+            modes: b.modes,
+            questions: b.questions,
+            quizlet: b.quizlet,
+            match: b.match,
+            written: b.written,
+            subject_id: pending?.subjectId || subjectIdRef.current,
+            title: pending?.label || "",
+            variants: generatedVariants,
+            variant_count: generatedVariants.length,
+            difficulty,
+          });
+          if (!saved?.id) throw new Error("Не удалось сохранить тест");
+          if (signal.aborted) {
+            await deleteTest(saved.id);
+            ensureActive();
+          }
+          return `/test/${saved.id}/quiz/full`;
+        } catch (err) {
+          if (signal.aborted || err?.name === "AbortError") throw err;
+          console.error("[quiz] generate:", err);
+          alert(err?.message || "Не удалось сгенерировать тест");
+          throw err;
+        }
+      },
+    });
+    const returnPath = subjectId
+      ? `/subject/${subjectId}`
+      : noteId
+        ? `/note/${noteId}`
+        : location.state?.from || "/";
+    navigate(returnPath, subjectId ? { state: { tab: "tests" } } : undefined);
   };
 
   const finish = async (answersSnapshot, quizKnownSnapshot, writtenSnap, matchOkSnapshot) => {
@@ -441,6 +576,7 @@ export default function Quiz() {
           match_total: match_total || null,
           written_grade: writtenSnap?.grade ?? null,
           written_comment: writtenSnap?.comment || "",
+          variant_index: variantIndexRef.current,
         });
       } catch (err) {
         console.error("[quiz] save result:", err);
@@ -706,14 +842,7 @@ export default function Quiz() {
   if (phase === "pick-test") {
     const pending = pendingRef.current || { label: "Конспект" };
     const openExisting = (test) => {
-      const b = loadTestBundle(test);
-      startBundle(b, {
-        testId: test.id,
-        noteIds: pending.ids || noteIdsRef.current,
-        title: test.title || pending.label,
-        subjectId: pending.subjectId || subjectIdRef.current,
-        noteText: noteTextRef.current,
-      });
+      navigate(`/test/${test.id}/quiz/run`);
     };
     const fmtDate = (ts) => {
       try {
@@ -732,6 +861,9 @@ export default function Quiz() {
         <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginBottom: 18 }}>
           Выбери существующий тест или создай новый.
         </div>
+        <Button variant="primary" onClick={() => setPhase("new-test")} style={{ width: "100%", marginBottom: 16 }}>
+          Новый тест
+        </Button>
         <div style={{ marginBottom: 16 }}>
           {existingTests.map((test) => {
             const b = loadTestBundle(test);
@@ -744,6 +876,8 @@ export default function Quiz() {
             if (nQuiz) bits.push(`${nQuiz} карт.`);
             if (nMatch) bits.push(`${nMatch} пар`);
             if (hasW) bits.push("письм.");
+            const variantsCount = Number(test.variant_count || test.variants?.length || 1);
+            if (variantsCount > 1) bits.push(`${variantsCount} варианта`);
             const date = fmtDate(test.created_at);
             return (
               <button
@@ -776,9 +910,6 @@ export default function Quiz() {
             );
           })}
         </div>
-        <Button variant="primary" onClick={() => setPhase("new-test")} style={{ width: "100%" }}>
-          Новый тест
-        </Button>
         {existingTests.length > 0 && (
           <button
             type="button"
@@ -802,43 +933,168 @@ export default function Quiz() {
     );
   }
 
+  if (phase === "pick-variant" && sourceTest) {
+    const variants = Array.isArray(sourceTest.variants) && sourceTest.variants.length
+      ? sourceTest.variants
+      : [sourceTest];
+    const count = Math.max(1, Number(sourceTest.variant_count) || variants.length || 1);
+    const chooseVariant = (index) => {
+      const selected = variants[index - 1] || sourceTest;
+      startBundle(bundleFromVariant(selected, sourceTest), {
+        testId: sourceTest.id,
+        noteIds: sourceTest.note_ids || [],
+        title: sourceTest.title || "",
+        subjectId: sourceTest.subject_id || null,
+        variantIndex: index,
+        weakTopics: weakTopicsRef.current,
+      });
+    };
+    return (
+      <div style={{ paddingTop: 16 }}>
+        <div style={{ color: t.text, fontSize: 21, fontWeight: 600, marginBottom: 8 }}>
+          {sourceTest.size === "control" ? "Контрольная" : "Тест"}: {sourceTest.title || "Выбери вариант"}
+        </div>
+        <div style={{ color: t.sub, fontSize: 14, marginBottom: 18 }}>Выбери вариант для прохождения.</div>
+        {Array.from({ length: count }, (_, i) => (
+          <Button key={i + 1} variant="dashed"
+            onClick={() => chooseVariant(i + 1)} style={{ width: "100%", marginBottom: 8 }}>
+            Вариант {i + 1}
+          </Button>
+        ))}
+      </div>
+    );
+  }
+
   if (phase === "new-test") {
     const pending = pendingRef.current || { label: "Конспект" };
+    const topicNotes = (controlNotes.length ? controlNotes : pending.notes || []).filter(Boolean);
+    const subjectIds = topicNotes.map((n) => n.id);
+    const activeIds = scope === "subject"
+      ? (subjectIds.length ? subjectIds : pending.ids || [])
+      : scope === "topic"
+        ? chosenIds
+        : selectedNoteIds ?? [];
     return (
       <div style={{ paddingTop: 8 }}>
         <div style={{ color: t.text, fontSize: 21, fontWeight: 600, lineHeight: 1.35, marginBottom: 8 }}>
           Тест по «{pending.label}»
         </div>
         <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginBottom: 18 }}>
-          Выбери, что включить. Генерация — 1 запрос к ИИ. Сегодня: {aiUsedToday()}/{AI_DAILY_LIMIT}.
+          Выбери, что включить. Каждый вариант — отдельный запрос к ИИ. Сегодня: {aiUsedToday()}/{AI_DAILY_LIMIT}.
         </div>
-        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Что включить</div>
-        <div style={{ marginBottom: 20 }}>
-          {MODE_OPTS.map((opt) => {
-            const on = modes.includes(opt.id);
-            return (
-              <button key={opt.id} type="button" className="rowpress" onClick={() => toggleMode(opt.id)}
-                style={{ width: "100%", display: "flex", alignItems: "flex-start", gap: 12, padding: "14px 16px", marginBottom: 8, borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 15, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-                <span style={{ width: 22, height: 22, borderRadius: 6, border: on ? "none" : `1.5px solid ${t.border}`, background: on ? t.invBg : "transparent", color: t.inv, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
-                  {on && <Check size={14} strokeWidth={3} />}
-                </span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                  <span style={{ fontWeight: 600 }}>{opt.label}</span>
-                  <span style={{ color: t.sub, fontSize: 13, lineHeight: 1.35 }}>{opt.hint}</span>
-                </span>
-              </button>
-            );
-          })}
+        <div style={{ opacity: generating ? 0.6 : 1, pointerEvents: generating ? "none" : "auto" }}>
+          <Segmented
+            options={SCOPES}
+            value={scope}
+            onChange={chooseScope}
+            style={{ marginBottom: 10 }}
+            labelStyle={{ fontSize: 13 }}
+          />
+          <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.4, marginBottom: 20 }}>
+            {scope === "topic" && "Обычный тест по одной теме."}
+            {scope === "control" && "Несколько выбранных тем, задания сложнее и больше, без квизлета."}
+            {scope === "subject" && `Все темы предмета (${subjectIds.length || activeIds.length}), задания сложнее и больше, без квизлета.`}
+          </div>
+
+          {scope === "topic" && topicNotes.length > 0 && (
+            <div style={{ marginBottom: 20 }}>
+              <Dropdown
+                t={t}
+                theme={theme}
+                options={topicNotes.map((n) => ({ v: n.id, label: n.title || "Конспект" }))}
+                value={activeIds[0]}
+                onChange={(id) => setSelectedNoteIds([id])}
+                title="Тема"
+                maxLabelWidth="90%"
+                placeholder="Выбери тему"
+                inset={0}
+                rowStyle={{
+                  width: "100%",
+                  padding: "14px 16px",
+                  borderRadius: 16,
+                  border: `1px solid ${t.border}`,
+                  background: t.surface,
+                }}
+              />
+            </div>
+          )}
+
+          {scope === "control" && topicNotes.length > 0 && (
+            <>
+              <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+                Темы ({activeIds.length})
+              </div>
+              <div style={{ marginBottom: 20 }}>
+                {topicNotes.map((n) => {
+                  const on = activeIds.includes(n.id);
+                  return (
+                    <button key={n.id} type="button" className="rowpress" onClick={() => toggleNote(n.id)}
+                      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 8, borderRadius: 14, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 14, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+                      <span style={{ width: 20, height: 20, borderRadius: 6, border: on ? "none" : `1.5px solid ${t.border}`, background: on ? t.invBg : "transparent", color: t.inv, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        {on && <Check size={13} strokeWidth={3} />}
+                      </span>
+                      <span style={{ fontWeight: 600, minWidth: 0 }}>{n.title || "Конспект"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Что включить</div>
+          <div style={{ marginBottom: 20 }}>
+            {MODE_OPTS.filter((opt) => !control || opt.id !== "quizlet").map((opt) => {
+              const on = modes.includes(opt.id);
+              const hint = control && opt.id === "written"
+                ? "Короткие ответы и развёрнутые в 1–2 предложения"
+                : opt.hint;
+              return (
+                <button key={opt.id} type="button" className="rowpress" onClick={() => toggleMode(opt.id)}
+                  style={{ width: "100%", display: "flex", alignItems: "flex-start", gap: 12, padding: "14px 16px", marginBottom: 8, borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 15, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+                  <span style={{ width: 22, height: 22, borderRadius: 6, border: on ? "none" : `1.5px solid ${t.border}`, background: on ? t.invBg : "transparent", color: t.inv, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
+                    {on && <Check size={14} strokeWidth={3} />}
+                  </span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                    <span style={{ fontWeight: 600 }}>{opt.label}</span>
+                    <span style={{ color: t.sub, fontSize: 13, lineHeight: 1.35 }}>{hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {control ? (
+            <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.4, marginBottom: 16 }}>
+              Объём: {[
+                modes.includes("single") && `${CONTROL_COUNTS.single} вопросов`,
+                modes.includes("multi") && `${CONTROL_COUNTS.multi} с несколькими ответами`,
+                modes.includes("match") && `${CONTROL_COUNTS.match} пар`,
+                modes.includes("written") && `${CONTROL_COUNTS.written} письменных`,
+              ].filter(Boolean).join(", ")}.
+            </div>
+          ) : (
+            <div style={{ marginTop: 16, marginBottom: 16 }}>
+              <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Объём теста</div>
+              <Segmented
+                options={Object.entries(TEST_SIZES).filter(([v]) => v !== "express").map(([v, item]) => ({ v, label: item.label }))}
+                value={size}
+                onChange={setSize}
+              />
+            </div>
+          )}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Количество вариантов</div>
+            <Segmented options={VARIANT_OPTIONS} value={variantCount} onChange={setVariantCount} />
+          </div>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Сложность вопросов</div>
+            <Segmented options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
+          </div>
         </div>
-        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Сколько вопросов</div>
-        <SizeSlider
-          options={Object.entries(TEST_SIZES).map(([id, s]) => ({ id, label: s.label, hint: s.hint }))}
-          value={size}
-          onChange={setSize}
-          t={t}
-        />
-        <Button variant="primary" onClick={generate} disabled={generating || !modes.length} style={{ width: "100%" }}>
-          {generating ? "Генерирую…" : "Сгенерировать тест"}
+        <Button variant="primary" onClick={generate} disabled={generating || !modes.length || (control && !activeIds.length)} style={{ width: "100%" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            {generating && <Spinner size={15} />}
+            {generating ? "Генерирую тест…" : "Сгенерировать тест"}
+          </span>
         </Button>
         {existingTests.length > 0 && !generating && (
           <button
@@ -858,16 +1114,6 @@ export default function Quiz() {
           >
             К списку тестов
           </button>
-        )}
-        {generating && createPortal(
-          <div style={{ position: "fixed", inset: 0, zIndex: 400, background: t.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: "0 28px", textAlign: "center" }}>
-            <div style={{ width: 28, height: 28, borderRadius: 999, border: `2.5px solid ${t.border}`, borderTopColor: t.invBg, animation: "spin 800ms linear infinite" }} />
-            <div style={{ color: t.text, fontSize: 17, fontWeight: 600 }}>Генерируем тест…</div>
-            <div key={status || GEN_PHRASES[phraseIdx % GEN_PHRASES.length]} style={{ color: status ? "#F5A623" : t.sub, fontSize: 13, minHeight: 18 }}>
-              {status || GEN_PHRASES[phraseIdx % GEN_PHRASES.length]}
-            </div>
-          </div>,
-          document.body
         )}
       </div>
     );
@@ -1071,7 +1317,7 @@ export default function Quiz() {
                   ) : null}
                 </span>
               )}
-              <span style={{ flex: 1, lineHeight: 1.45 }}>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.45 }}>
                 <MathText as="span" text={opt} style={{ fontSize: 14 }} />
               </span>
               {!isMulti && showState && isCorrect && <Check size={16} color={checkC} />}
@@ -1256,6 +1502,7 @@ export default function Quiz() {
 
   if (section === "written") {
     const questions = writtenQuestionsOf(bundle.written);
+    const controlWritten = control || sourceTest?.size === "control";
     return (
       <div>
         {authorBar}
@@ -1285,7 +1532,7 @@ export default function Quiz() {
                     const next = [...writtenAnswers];
                     next[i] = e.target.value;
                     setWrittenAnswers(next);
-                  }} placeholder="Коротко, максимум 4 слова…" rows={2}
+                  }} placeholder={controlWritten ? "Коротко или 1–2 предложениями" : "Коротко, максимум 4 слова…"} rows={controlWritten ? 3 : 2}
                     style={{ width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 14, border: `1px solid ${t.border}`, background: t.bg, color: t.text, fontSize: 14.5, fontFamily: "inherit", lineHeight: 1.45, resize: "vertical" }} />
                 )}
               </div>

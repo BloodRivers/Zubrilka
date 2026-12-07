@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import Button from "../components/Button";
 import MathText from "../components/MathText";
-import TestEditModal from "../components/TestEditModal";
+import MarkedAnswer from "../components/MarkedAnswer";
 import { peekReturnTo } from "../nav";
 import { sfx } from "../sfx";
 
@@ -42,8 +42,6 @@ export default function Results() {
   const subjectId = state?.subjectId;
   const testId = state?.testId;
   const from = state?.from;
-  const [editOpen, setEditOpen] = useState(false);
-
   useEffect(() => { sfx.win(); }, []);
 
   const goDone = () => {
@@ -204,6 +202,7 @@ export default function Results() {
             written.questions.map((r, i) => (
               <div key={i} style={{ marginTop: 8, paddingTop: 8, borderTop: i > 0 ? `1px solid ${t.border}` : "none" }}>
                 <div style={{ color: t.text, fontSize: 14, fontWeight: 600, marginBottom: 3 }}><MathText text={r.prompt} /></div>
+                <MarkedAnswer text={r.answer} marks={r.marks} whys={r.whys} style={{ marginBottom: 6 }} />
                 <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.45 }}>{r.grade}/5 · {r.comment || "—"}</div>
               </div>
             ))
@@ -214,20 +213,8 @@ export default function Results() {
       )}
 
       <div style={{ marginTop: 30, display: "flex", flexDirection: "column", gap: 10 }}>
-        {testId && (
-          <Button variant="dashed" onClick={() => setEditOpen(true)}>
-            Редактировать тест
-          </Button>
-        )}
         <Button onClick={goDone}>Готово</Button>
       </div>
-
-      <TestEditModal
-        open={editOpen}
-        testId={testId}
-        title={state?.title}
-        onClose={() => setEditOpen(false)}
-      />
     </div>
   );
 }

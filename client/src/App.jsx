@@ -17,6 +17,7 @@ import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive } from 
 import { getApiKey, setApiKey, syncAiUsage } from "./api/ai";
 import { syncPushTokenIfGranted } from "./api/push";
 import UpdateBanner from "./components/UpdateBanner";
+import { AiQueueProvider } from "./aiQueue";
 import Snow from "./components/Snow";
 import { showSnowOn } from "./snow";
 import Login from "./screens/Login";
@@ -828,9 +829,11 @@ export default function App() {
     <ThemeProvider>
       <AlertProvider>
         <BrowserRouter>
-          <ErrorBoundary>
-            <Shell />
-          </ErrorBoundary>
+          <AiQueueProvider>
+            <ErrorBoundary>
+              <Shell />
+            </ErrorBoundary>
+          </AiQueueProvider>
         </BrowserRouter>
       </AlertProvider>
     </ThemeProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Braces, Lightbulb, Play, WrapText } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -144,8 +144,6 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   const [suggestionsOn, setSuggestionsOn] = useState(() => localStorage.getItem("zubrilka:code-suggestions") !== "0");
   const [query, setQuery] = useState("");
   const [caret, setCaret] = useState({ left: 14, top: 52 });
-  const [editorHeight, setEditorHeight] = useState(height);
-  const resizeRef = useRef(null);
   const colors = COLORS[theme] || COLORS.dark;
   const highlighted = useMemo(() => highlight(value, colors), [value, colors]);
   const suggestions = useMemo(() => {
@@ -157,22 +155,6 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
       .slice(0, 5)
       .map(({ item }) => item);
   }, [value, query, suggestionsOn]);
-  useEffect(() => setEditorHeight(height), [height]);
-  useEffect(() => {
-    const move = (event) => {
-      const resize = resizeRef.current;
-      if (!resize) return;
-      const maxHeight = Math.max(260, window.innerHeight * 0.72);
-      setEditorHeight(Math.round(Math.max(160, Math.min(maxHeight, resize.height + event.clientY - resize.y))));
-    };
-    const stop = () => { resizeRef.current = null; };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-    };
-  }, []);
   const saveToggle = (key, setter) => setter((current) => {
     const next = !current;
     localStorage.setItem(key, next ? "1" : "0");
@@ -243,10 +225,6 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     e.preventDefault();
     insertPair(typed, pair, e.currentTarget);
   };
-  const startResize = (e) => {
-    e.preventDefault();
-    resizeRef.current = { y: e.clientY, height: editorHeight };
-  };
   const onKeyDown = (e) => {
     if (e.key === "Escape") setQuery("");
     const pairs = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'" };
@@ -277,8 +255,9 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
       onRun?.();
     }
   };
+  // extra bottom space lets the last line scroll to the top
   const shared = {
-    position: "absolute", inset: "42px 0 0", margin: 0, padding: "12px 14px", border: "none",
+    position: "absolute", inset: "42px 0 0", margin: 0, padding: "12px 14px", paddingBottom: "60vh", border: "none",
     fontFamily: MONO, fontSize: 13, lineHeight: 1.55, tabSize: 4,
     fontVariantLigatures: codeLigatures ? "common-ligatures" : "none",
     whiteSpace: wrap ? "pre-wrap" : "pre", overflowWrap: wrap ? "anywhere" : "normal", wordBreak: wrap ? "break-word" : "normal",
@@ -287,8 +266,9 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     <button type="button" onClick={onClick} title={title} aria-label={title} style={{ width: 30, height: 30, border: "none", borderRadius: 8, background: active ? t.surface : "transparent", color: active ? t.text : t.sub, cursor: "pointer", display: "grid", placeItems: "center", padding: 0 }}><Icon size={16} /></button>
   );
 
+  const fill = height === "100%";
   return (
-    <div style={{ position: "relative", height: editorHeight, borderRadius: attachedOutput ? "14px 14px 0 0" : 14, border: `1px solid ${t.border}`, background: t.raised, overflow: "hidden" }}>
+    <div style={{ position: "relative", height: fill ? "auto" : height, minHeight: 220, flex: fill ? "1 1 0" : undefined, borderRadius: attachedOutput ? "14px 14px 0 0" : 14, border: `1px solid ${t.border}`, background: t.raised, overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: "0 0 auto", height: 42, zIndex: 3, display: "flex", alignItems: "center", gap: 2, padding: "6px 8px", borderBottom: `1px solid ${t.border}`, background: t.bg }}>
         {toolButton(wrap, "Перенос строк", () => saveToggle("zubrilka:warp-code", setWrap), WrapText)}
         {toolButton(syntax, "Подсветка синтаксиса", () => saveToggle("zubrilka:syntax-highlight", setSyntax), Braces)}
@@ -297,13 +277,10 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
         <button type="button" onClick={onRun} disabled={!onRun || running || !value.trim()} title="Запустить (Ctrl+Enter)" style={{ marginLeft: "auto", height: 30, border: "none", borderRadius: 8, padding: "0 10px", background: t.invBg, color: t.inv, cursor: running || !value.trim() ? "default" : "pointer", opacity: running || !value.trim() ? 0.55 : 1, fontFamily: "inherit", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", gap: 5 }}><Play size={14} fill="currentColor" />{running ? "…" : "Запустить"}</button>
       </div>
       <pre ref={preRef} aria-hidden="true" style={{ ...shared, color: t.text, background: "transparent", overflow: "hidden", pointerEvents: "none" }}>
-        {value ? (syntax ? highlighted : value) : <span style={{ color: t.sub }}># напиши решение на Python</span>}{"\n"}
+        {value ? (syntax ? highlighted : value) : <span style={{ color: t.sub }}># Напиши решение на Python</span>}{"\n"}
       </pre>
       <textarea ref={taRef} value={value} onBeforeInput={onBeforeInput} onChange={(e) => updateValue(e.target.value, e.target.selectionStart)} onKeyDown={onKeyDown} onKeyUp={(e) => updateCaret(e.currentTarget)} onClick={(e) => updateCaret(e.currentTarget)} onScroll={syncScroll} wrap={wrap ? "soft" : "off"} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" aria-label="Код на Python" style={{ ...shared, color: "transparent", caretColor: t.text, background: "transparent", resize: "none", outline: "none", overflow: "auto", WebkitTextFillColor: "transparent" }} />
       {suggestions.length > 0 && <div style={{ position: "absolute", zIndex: 4, top: caret.top, left: caret.left, minWidth: 150, padding: 4, borderRadius: 10, border: `1px solid ${t.border}`, background: t.surface, boxShadow: theme === "dark" ? "0 8px 22px rgba(0,0,0,.4)" : "0 8px 22px rgba(0,0,0,.15)" }}>{suggestions.map((item) => <button key={item} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(item)} style={{ display: "block", width: "100%", border: "none", borderRadius: 6, background: "transparent", color: t.text, cursor: "pointer", textAlign: "left", padding: "6px 8px", fontFamily: MONO, fontSize: 12 }}>{item}</button>)}</div>}
-      <div onPointerDown={startResize} aria-label="Изменить высоту редактора" role="separator" aria-orientation="horizontal" style={{ position: "absolute", zIndex: 5, left: 0, right: 0, bottom: 0, height: 14, cursor: "ns-resize", touchAction: "none", display: "grid", placeItems: "center" }}>
-        <span style={{ width: 34, height: 3, borderRadius: 999, background: t.border }} />
-      </div>
     </div>
   );
 }

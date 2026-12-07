@@ -121,6 +121,74 @@ export async function extractPdfText(file) {
   return text;
 }
 
+async function openPdf(file) {
+  const data = new Uint8Array(await readAsArrayBuffer(file));
+  const task = getDocument({ data, disableFontFace: true, useSystemFonts: true });
+  try {
+    return { task, pdf: await task.promise };
+  } catch (e) {
+    task.destroy().catch(() => {});
+    throw e;
+  }
+}
+
+/**
+ * Текст выбранных страниц учебника из локального PDF.
+ * Возвращает страницы с текстовым слоем и страницы, которые надо OCR'ить.
+ */
+export async function extractPdfPagesText(file, pages) {
+  const { task, pdf } = await openPdf(file);
+  try {
+    const wanted = [...new Set(pages)].sort((a, b) => a - b);
+    for (const p of wanted) {
+      if (!Number.isInteger(p) || p < 1 || p > pdf.numPages) {
+        throw new Error(`В учебнике ${pdf.numPages} стр., а запрошена ${p}`);
+      }
+    }
+    const items = [];
+    const missing = [];
+    for (const p of wanted) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent({
+        includeMarkedContent: false,
+        disableCombineTextItems: false,
+      });
+      const text = pageItemsToText(content.items);
+      if (text) items.push({ page: p, text });
+      else missing.push(p);
+    }
+    return { items, missing };
+  } finally {
+    task.destroy().catch(() => {});
+  }
+}
+
+/** Страницы без текстового слоя — картинки для OCR. */
+export async function renderPdfPages(file, pages, maxSide = 1600) {
+  const { task, pdf } = await openPdf(file);
+  try {
+    const out = [];
+    for (const p of pages) {
+      const page = await pdf.getPage(p);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2, maxSide / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Не удалось подготовить страницу PDF");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const renderTask = page.render({ canvasContext: ctx, viewport });
+      await renderTask.promise;
+      out.push({ page: p, src: canvas.toDataURL("image/jpeg", 0.8) });
+    }
+    return out;
+  } finally {
+    task.destroy().catch(() => {});
+  }
+}
+
 /** Прочитать .txt / .md / .csv и т.п. */
 export async function extractTextFile(file) {
   if (file.size > TEXT_MAX_BYTES) {

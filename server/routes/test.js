@@ -15,7 +15,7 @@ async function loadNotes(uid, ids) {
 
 const SYSTEM = `Ты генерируешь материалы для повторения по конспекту. `
   + `Верни ТОЛЬКО валидный JSON. Стиль: много коротких единиц. `
-  + `Вопрос ≤120 символов, вариант ≤60. `
+  + `Вопрос ≤120 символов, вариант ≤200. `
   + `Формат: {"questions":[{"kind":"single|multi","q":"...","options":["а","б","в","г","д"],"correct":0,"topic":"...","explain":"..."}],`
   + `"quizlet":[{"term":"...","definition":"...","topic":"..."}],"written":{"prompt":"..."}}. `
   + `У single и multi 3–6 вариантов. single: correct — число 0..5; multi: correct — массив из 2–3 индексов 0..5. `
@@ -24,12 +24,18 @@ const SYSTEM = `Ты генерируешь материалы для повто
 
 export function testRoute() {
   return async (req, res) => {
-    const { note_ids, type, modes } = req.body || {};
-    const selected = Array.isArray(modes) && modes.length
-      ? modes
+    const { note_ids, type, modes, size, control } = req.body || {};
+    const difficulty = ["easy", "medium", "hard"].includes(req.body?.difficulty)
+      ? req.body.difficulty
+      : "medium";
+    const isControl = control === true || size === "control";
+    let selected = Array.isArray(modes) && modes.length
+      ? [...new Set(modes)]
       : type === "quizlet"
         ? ["quizlet"]
         : ["single"];
+    if (isControl) selected = selected.filter((m) => m !== "quizlet");
+    if (!selected.length) return res.status(400).json({ error: "Укажите режимы" });
 
     let text;
     if (note_ids && note_ids.length) {
@@ -40,12 +46,29 @@ export function testRoute() {
     }
     if (!text) return res.status(400).json({ error: "Укажите note_ids или text" });
 
+    const controlSpec = [];
+    if (selected.includes("single")) controlSpec.push("12 вопросов с одним верным ответом");
+    if (selected.includes("multi")) controlSpec.push("8 вопросов с несколькими верными ответами");
+    if (selected.includes("match")) controlSpec.push("10 пар для сопоставления");
+    if (selected.includes("written")) controlSpec.push("6 письменных заданий массивом written: часть с коротким ответом, часть — развёрнутая на 1–2 предложения");
+
     const { content, usage } = await callPolza({
-      system: SYSTEM,
+      system: SYSTEM
+        + (isControl
+          ? ` Режим КОНТРОЛЬНАЯ: ${controlSpec.join(", ")}. Охвати все темы; ограничение «максимум 4 слова» не действует. Карточки quizlet не нужны.`
+          : "")
+        + ({
+          easy: " Целевая сложность ЛЁГКАЯ: в основном узнавание, базовые факты и прямое понимание; немного простого применения. Не делай вопросы тривиальными. Сохраняй лёгкий уровень с небольшими колебаниями, без резких скачков к сложным многошаговым задачам.",
+          medium: " Целевая сложность СРЕДНЯЯ: в основном понимание, сопоставление и простое применение; добавь немного более простых и более требовательных вопросов. Держи узкий диапазон вокруг среднего уровня, без тривиальных или чрезмерно сложных выбросов.",
+          hard: " Целевая сложность СЛОЖНАЯ: в основном применение, выводы, связи между фактами и многошаговое рассуждение по конспекту; допускай немного вопросов среднего уровня. Не добавляй вопросы только на узнавание и не выходи за материал. Держи узкий диапазон около сложного уровня.",
+        }[difficulty]),
       messages: [{ role: "user", content: `Режимы: ${selected.join(", ")}.\n\nКонспект:\n${text.slice(0, 12000)}` }],
+      maxTokens: isControl ? 8000 : 2000,
     });
 
     await logUsage({ uid: req.user.uid, endpoint: "generate-test", usage });
-    res.json({ ...parseModelJson(content), modes: selected, type: "mixed", usage });
+    const parsed = parseModelJson(content);
+    if (isControl) parsed.quizlet = [];
+    res.json({ ...parsed, modes: selected, type: "mixed", size: isControl ? "control" : size || null, control: isControl, difficulty, usage });
   };
 }

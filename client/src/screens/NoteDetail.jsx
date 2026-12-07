@@ -16,9 +16,10 @@ import SaveToSubjectModal from "../components/SaveToSubjectModal";
 import UseTextbook from "../components/UseTextbook";
 import TestEditModal from "../components/TestEditModal";
 import useLongPress from "../hooks/useLongPress";
+import { useAiQueue, Spinner } from "../aiQueue";
 import { GhostNote, useGhostHold } from "../components/Ghost";
 import { getNote, listSubjects, copyNoteToSubject, listTestsForNotes, listPublicTestsForNote, updateNote, updateNoteSummary } from "../api/firestore";
-import { testSizeLabel, generateSummary, normalizeSummary } from "../api/backend";
+import { testSizeLabel, testDifficultyLabel, generateSummary, normalizeSummary } from "../api/backend";
 
 function testHasContent(t) {
   return (t?.questions?.length || 0) > 0
@@ -67,7 +68,11 @@ function TestRow({ test, onOpen, onEdit }) {
       }}
     >
       <div style={{ fontSize: 15, fontWeight: 600 }}>{test.title || "Тест"}</div>
-      {sizeLabel ? <div style={{ color: t.sub, fontSize: 12, marginTop: 5 }}>{sizeLabel}</div> : parts.length > 0 && <div style={{ color: t.sub, fontSize: 12, marginTop: 5 }}>{parts.join(" · ")}</div>}
+      <div style={{ color: t.sub, fontSize: 12, marginTop: 5 }}>
+        {sizeLabel || parts.join(" · ")}
+        {Number(test.variant_count || test.variants?.length || 1) > 1 && ` · ${test.variant_count || test.variants.length} варианта`}
+        {testDifficultyLabel(test) && ` · ${testDifficultyLabel(test).toLowerCase()}`}
+      </div>
     </button>
   );
 }
@@ -287,7 +292,8 @@ export default function NoteDetail() {
   const [editText, setEditText] = useState("");
   const [links, setLinks] = useState("");
   const [textBusy, setTextBusy] = useState(false);
-  const [genBusy, setGenBusy] = useState(false);
+  const { enqueue, activeFor } = useAiQueue();
+  const genBusy = Boolean(activeFor(`summary:${noteId}`));
   const showGhost = useGhostHold(!note);
 
   useEffect(() => {
@@ -332,20 +338,26 @@ export default function NoteDetail() {
     if (!tabs.some((x) => x.v === tab)) setTab(tabs[0].v);
   }, [tabs, tab]);
 
-  const makeSummary = async () => {
+  const makeSummary = () => {
     if (!note || genBusy) return;
-    setGenBusy(true);
-    try {
-      const summary = await generateSummary(note);
-      setNote({ ...note, summary });
-      if (!isForeign) {
-        await updateNoteSummary(note.id, summary).catch((e) => console.warn("[nodedetail] save summary:", e));
-      }
-    } catch (e) {
-      alert(e?.message || "Не удалось сгенерировать конспект");
-    } finally {
-      setGenBusy(false);
-    }
+    enqueue({
+      key: `summary:${noteId}`,
+      label: `Конспект «${note.title}»`,
+      to: `/note/${noteId}`,
+      run: async () => {
+        try {
+          const summary = await generateSummary(note);
+          setNote((prev) => ({ ...prev, summary }));
+          if (!isForeign) {
+            await updateNoteSummary(note.id, summary).catch((e) => console.warn("[nodedetail] save summary:", e));
+          }
+          return `/note/${noteId}`;
+        } catch (e) {
+          alert(e?.message || "Не удалось сгенерировать конспект");
+          throw e;
+        }
+      },
+    });
   };
 
   const saveText = async () => {
@@ -439,20 +451,24 @@ export default function NoteDetail() {
         <div>
           {hasSummary ? (
             <SummaryView summary={note.summary} t={t} />
-          ) : genBusy ? (
-            <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, padding: "8px 0" }}>
-              Собираю конспект: разделы, таблицы, формулы…
-            </div>
           ) : (
             <div>
-              <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.5, marginBottom: 12, padding: "4px 0" }}>
-                Конспект ещё не собран. Модель разобьёт текст на разделы с определениями, формулами и таблицами.
-              </div>
+              {!genBusy && (
+                <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.5, marginBottom: 12, padding: "4px 0" }}>
+                  Конспект ещё не собран. Модель разобьёт текст на разделы с определениями, формулами и таблицами.
+                </div>
+              )}
               <Button variant="dashed" onClick={makeSummary} disabled={genBusy}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <Sparkles size={16} /> Сгенерировать конспект
+                  {genBusy ? <Spinner size={15} /> : <Sparkles size={16} />}
+                  {genBusy ? "Генерирую конспект…" : "Сгенерировать конспект"}
                 </span>
               </Button>
+              {genBusy && (
+                <div style={{ color: t.sub, fontSize: 12, marginTop: 10 }}>
+                  Можно уйти с этой страницы — задача останется в очереди.
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -491,6 +507,17 @@ export default function NoteDetail() {
 
       {tab === "tests" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {!isGuest && !isForeign && (
+            <Button
+              variant="dashed"
+              onClick={() => navigate(`/note/${noteId}/quiz`, { state: { create: true, subjectName: location.state?.subjectName } })}
+              style={{ marginBottom: 6 }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <Plus size={16} /> Новый тест
+              </span>
+            </Button>
+          )}
           {tests.length === 0 && (
             <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, padding: "4px 0 14px" }}>
               Тестов по этому конспекту пока нет.
@@ -504,16 +531,6 @@ export default function NoteDetail() {
               onEdit={isGuest ? undefined : () => setEditingTest(test)}
             />
           ))}
-          {!isGuest && !isForeign && (
-            <Button
-              variant="dashed"
-              onClick={() => navigate(`/note/${noteId}/quiz`, { state: { create: true, subjectName: location.state?.subjectName } })}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <Plus size={16} /> Новый тест
-              </span>
-            </Button>
-          )}
         </div>
       )}
 

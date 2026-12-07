@@ -9,9 +9,11 @@ import Button from "../components/Button";
 import SizeSlider from "../components/SizeSlider";
 import UseTextbook from "../components/UseTextbook";
 import { plural } from "../utils";
+import { getBookPdf } from "../bookStore";
+import { parseTextbookLinks } from "../textbookPage";
 import { createNote } from "../api/firestore";
-import { ocrNotePhotos, structureNote, SUMMARY_SIZES } from "../api/backend";
-import { classifyAttachFile, extractPdfText, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../api/files";
+import { ocrNotePhotos, ocrTextbookPages, structureNote, SUMMARY_SIZES } from "../api/backend";
+import { classifyAttachFile, extractPdfText, extractPdfPagesText, renderPdfPages, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../api/files";
 import { onAIStatus, aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
 
 const WORK_PHRASES = [
@@ -49,6 +51,37 @@ function nextAttachId() {
   return `a${attachSeq}`;
 }
 
+// shortcut: OCR сканов стоит запросов, поэтому больше страниц за раз не берём
+const MAX_TEXTBOOK_OCR_PAGES = 16;
+
+function inputError(message) {
+  const e = new Error(message);
+  e.isInput = true;
+  return e;
+}
+
+/** Содержимое выбранных страниц учебника: текстовый слой, иначе OCR. */
+async function textbookChunks(links) {
+  const out = [];
+  for (const { bookId, pages } of parseTextbookLinks(links)) {
+    const blob = await getBookPdf(bookId);
+    if (!blob) throw inputError("PDF учебника нет на этом устройстве — открой учебник и загрузи файл заново");
+    const { items, missing } = await extractPdfPagesText(blob, pages);
+    if (!missing.length) {
+      for (const { page, text } of items) out.push(`[Учебник, стр. ${page}]\n${text}`);
+      continue;
+    }
+    // Смешанный текст и скан идут по порядку страниц — OCR'им все страницы книги разом.
+    if (pages.length > MAX_TEXTBOOK_OCR_PAGES) {
+      throw inputError(`Без текстового слоя распознаём не больше ${MAX_TEXTBOOK_OCR_PAGES} страниц за раз`);
+    }
+    const rendered = await renderPdfPages(blob, pages);
+    const ocr = await ocrTextbookPages(rendered.map((r) => r.src));
+    if (ocr?.trim()) out.push(`[Учебник, стр. ${pages.join(", ")}, OCR]\n${ocr.trim()}`);
+  }
+  return out;
+}
+
 export default function NewNote() {
   const { subjectId } = useParams();
   const navigate = useNavigate();
@@ -70,7 +103,7 @@ export default function NewNote() {
 
   const photos = attachments.filter((a) => a.kind === "image");
   const docs = attachments.filter((a) => a.kind !== "image");
-  const hasInput = attachments.length > 0 || text.trim() !== "";
+  const hasInput = attachments.length > 0 || text.trim() !== "" || links.trim() !== "";
 
   useEffect(() => {
     const off = onAIStatus((msg) => {
@@ -150,7 +183,7 @@ export default function NewNote() {
   const submit = async () => {
     if (busy || submitting.current) return;
     if (!hasInput) {
-      alert("Добавь фото, PDF, текстовый файл или вставь текст.");
+      alert("Добавь фото, PDF, текстовый файл, вставь текст или укажи страницы учебника.");
       return;
     }
     submitting.current = true;
@@ -168,19 +201,27 @@ export default function NewNote() {
         }
       }
       if (text.trim()) chunks.push(text.trim());
+      const fromTextbook = links.trim() ? await textbookChunks(links) : [];
+      chunks.push(...fromTextbook);
 
       const transcript = chunks.join("\n\n");
-      if (!transcript.trim()) {
-        alert("Не удалось получить текст из вложений.");
-        return;
+      // Пустые страницы учебника: конспект всё равно создаём из ссылок.
+      const linksOnly = !transcript.trim() && Boolean(links.trim());
+      let parsed = null;
+      if (!linksOnly) {
+        if (!transcript.trim()) {
+          alert("Не удалось получить текст из вложений.");
+          return;
+        }
+        parsed = await structureNote(transcript, {
+          keepSourceText: docs.length > 0 || fromTextbook.length > 0 || transcript.length > 10000,
+          size: summarySize,
+        });
       }
 
-      const parsed = await structureNote(transcript, {
-        keepSourceText: docs.length > 0 || transcript.length > 10000,
-        size: summarySize,
-      });
       const keepAll = summarySize === "full";
-      if (!(keepAll ? transcript : parsed.text)?.trim()) {
+      const baseText = linksOnly ? "" : (keepAll ? transcript : parsed.text);
+      if (!linksOnly && !(keepAll ? transcript : parsed.text)?.trim()) {
         const e = new Error("Не удалось разобрать конспект — попробуй ещё раз или поправь текст");
         e.isParse = true;
         throw e;
@@ -188,13 +229,14 @@ export default function NewNote() {
 
       const fallback = genericName();
       let title = fallback;
-      if (titleMode === "ai") title = parsed.title || fallback;
+      if (titleMode === "ai") title = parsed?.title || fallback;
       if (titleMode === "custom") title = customTitle.trim() || fallback;
 
       // Ссылки на учебник не гоним через ИИ — он их перепишет.
-      const baseText = keepAll ? transcript : parsed.text;
-      const finalText = links ? `${baseText.trimEnd()}\n${links}` : baseText;
-      const summary = keepAll ? finalText : parsed.summary;
+      const finalText = links
+        ? (baseText.trim() ? `${baseText.trimEnd()}\n${links}` : links)
+        : baseText;
+      const summary = keepAll ? finalText : (parsed?.summary || []);
       // Firestore не примет документ больше 1 МБ: текст и конспект уже заняли
       // часть места, картинкам остаётся остаток.
       const spent = new Blob([finalText, JSON.stringify(summary || "")]).size;
@@ -204,14 +246,14 @@ export default function NewNote() {
         text: finalText,
         plan: null,
         summary,
-        retelling: parsed.retelling,
+        retelling: parsed?.retelling || "",
         images: capNoteImages(docs.flatMap((d) => d.images || []), 950_000 - spent),
       });
       navigate(-1);
     } catch (err) {
       console.error("[newnote] submit:", err);
       const msg = err?.message || "попробуй ещё раз";
-      if (err?.isParse) {
+      if (err?.isParse || err?.isInput) {
         alert(msg);
       } else if (/failed to fetch|нет связи с polza|network/i.test(msg)) {
         alert(msg.includes("Polza") ? msg : "Нет связи с сервером ИИ. Проверь интернет и ключ Polza в Настройках.");

@@ -15,7 +15,7 @@ export function ThemeProvider({ children }) {
   });
   const [noteStyle, setNoteStyleRaw] = useState(() => {
     const saved = localStorage.getItem(STYLE_KEY);
-    return saved === "headings" ? "headings" : "accordion";
+    return saved === "accordion" ? "accordion" : "headings";
   });
   const [codeLigatures, setCodeLigaturesRaw] = useState(() => localStorage.getItem(CODE_LIGATURES_KEY) !== "0");
   const [snowEnabled, setSnowEnabledRaw] = useState(() => localStorage.getItem(SNOW_KEY) !== "0");

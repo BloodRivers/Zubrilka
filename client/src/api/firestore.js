@@ -15,7 +15,7 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
-import { bestResultsByTest } from "../components/ResultCard";
+import { averageResultsByTest } from "../components/ResultCard";
 import { nextReview, nextStreak } from "../progress";
 import { remapDoc, validateImport } from "../importData";
 
@@ -341,7 +341,7 @@ export async function deleteNote(id) {
   await batchDelete(resultRefs);
 }
 
-export async function saveTest({ note_ids, type, questions, modes, quizlet, match, written, subject_id, title, size }) {
+export async function saveTest({ note_ids, type, questions, modes, quizlet, match, written, subject_id, title, size, variants, variant_count, difficulty }) {
   return addDoc(collection(db, "tests"), {
     note_ids: note_ids || [],
     owner_id: uid(),
@@ -353,6 +353,9 @@ export async function saveTest({ note_ids, type, questions, modes, quizlet, matc
     quizlet: quizlet || [],
     match: match || [],
     written: written || null,
+    variants: Array.isArray(variants) ? variants : [],
+    variant_count: Math.max(1, Math.min(4, Number(variant_count) || variants?.length || 1)),
+    difficulty: ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium",
     subject_id: subject_id || null,
     title: title || "",
     public: false,
@@ -423,6 +426,7 @@ export async function saveTestResult({
   match_total,
   written_grade,
   written_comment,
+  variant_index,
 }) {
   const ref = await addDoc(collection(db, "test_results"), {
     user_id,
@@ -440,6 +444,7 @@ export async function saveTestResult({
     match_total: match_total ?? null,
     written_grade: written_grade ?? null,
     written_comment: written_comment || "",
+    variant_index: Number(variant_index) || 1,
     created_at: serverTimestamp(),
   });
   await Promise.all([
@@ -580,6 +585,9 @@ export async function copyTestToSubject(test, subjectId) {
     quizlet: test.quizlet || [],
     match: test.match || [],
     written: test.written || null,
+    variants: Array.isArray(test.variants) ? test.variants : [],
+    variant_count: Math.max(1, Math.min(4, Number(test.variant_count) || test.variants?.length || 1)),
+    difficulty: ["easy", "medium", "hard"].includes(test.difficulty) ? test.difficulty : "medium",
     subject_id: subjectId,
     title: test.title || "Тест",
     public: false,
@@ -661,14 +669,14 @@ export async function syncLeaderboardEntry() {
   const u = uid();
   if (auth.currentUser?.isAnonymous) return;
   const [profile, results] = await Promise.all([getUserProfile().catch(() => null), listResults()]);
-  const best = bestResultsByTest(results);
+  const average = averageResultsByTest(results);
   await setDoc(doc(db, "leaderboard", u), {
     user_id: u,
     name: profile?.name || auth.currentUser?.displayName || "",
     photo_url: profile?.photo_url || auth.currentUser?.photoURL || "",
-    correct: best.reduce((sum, r) => sum + (r.score || 0), 0),
-    total: best.reduce((sum, r) => sum + (r.total || 0), 0),
-    tests: best.length,
+    correct: average.reduce((sum, r) => sum + (r.score || 0), 0),
+    total: average.reduce((sum, r) => sum + (r.total || 0), 0),
+    tests: average.length,
     updated_at: serverTimestamp(),
   });
 }

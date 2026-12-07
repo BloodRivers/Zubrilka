@@ -9,12 +9,12 @@ import Modal from "../components/Modal";
 import FieldLabel from "../components/FieldLabel";
 import useLongPress from "../hooks/useLongPress";
 import { GhostCards, useGhostHold } from "../components/Ghost";
-import { bestResultsByTest } from "../components/ResultCard";
+import { averageResultsByTest } from "../components/ResultCard";
 import Segmented from "../components/Segmented";
 import TestEditModal from "../components/TestEditModal";
 import { listNotes, getSubject, updateNote, deleteNote, listResults, setNotePublic, listTestsForSubject, listTextbooks } from "../api/firestore";
 import Textbooks from "./Textbooks";
-import { testSizeLabel } from "../api/backend";
+import { testSizeLabel, testDifficultyLabel } from "../api/backend";
 import { setScreenTitle } from "../nav";
 import Switch from "../components/Switch";
 import { sfx } from "../sfx";
@@ -215,7 +215,6 @@ export default function SubjectHub() {
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingTest, setEditingTest] = useState(null);
-  const [pickNoteOpen, setPickNoteOpen] = useState(false);
   const [tab, setTab] = useState("notes");
   const location = useLocation();
 
@@ -240,7 +239,7 @@ export default function SubjectHub() {
         || (r.note_ids || []).some((id) => ids.includes(id))
         || ts.some((t) => t.id === r.test_id)
     );
-    setResults(bestResultsByTest(filtered));
+    setResults(averageResultsByTest(filtered));
     setLoading(false);
   };
 
@@ -316,6 +315,17 @@ export default function SubjectHub() {
         <Textbooks subjectId={subjectId} />
       ) : (
         <>
+          {notes.length > 0 && (
+            <Button
+              variant="dashed"
+              onClick={() => navigate(`/subject/${subjectId}/quiz`)}
+              style={{ marginBottom: 14 }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <Plus size={16} /> Новый тест
+              </span>
+            </Button>
+          )}
           {tests.length === 0 ? (
             <EmptyState
               icon={<FlaskConical size={24} />}
@@ -336,20 +346,6 @@ export default function SubjectHub() {
               );
             })
           )}
-          {notes.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
-              <Button variant="dashed" onClick={() => setPickNoteOpen(true)}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <Plus size={16} /> Новый тест
-                </span>
-              </Button>
-              <Button variant="dashed" onClick={() => navigate(`/subject/${subjectId}/quiz`)}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                  <FlaskConical size={16} /> Тест по всему предмету
-                </span>
-              </Button>
-            </div>
-          )}
         </>
       )}
 
@@ -368,53 +364,7 @@ export default function SubjectHub() {
         onClose={() => setEditingTest(null)}
         onChanged={load}
       />
-      <PickNoteModal
-        open={pickNoteOpen}
-        notes={sorted}
-        onClose={() => setPickNoteOpen(false)}
-        onPick={(note) => {
-          setPickNoteOpen(false);
-          navigate(`/note/${note.id}/quiz`, { state: { create: true, subjectName } });
-        }}
-      />
     </div>
-  );
-}
-
-function PickNoteModal({ open, notes, onClose, onPick }) {
-  const { t } = useTheme();
-
-  return (
-    <Modal open={open} onClose={onClose} title="Конспект для теста" maxWidth={340} maxHeight="70dvh" pad="20px 18px 16px">
-      <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.4, marginBottom: 14 }}>
-        Выбери конспект — потом типы заданий и генерация.
-      </div>
-      {notes.map((n) => (
-        <button
-          key={n.id}
-          type="button"
-          className="rowpress"
-          onClick={() => onPick(n)}
-          style={{
-            width: "100%",
-            display: "block",
-            textAlign: "left",
-            padding: "14px 16px",
-            marginBottom: 8,
-            borderRadius: 14,
-            border: `1px solid ${t.border}`,
-            background: t.raised,
-            color: t.text,
-            fontSize: 15,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            cursor: "pointer",
-          }}
-        >
-          {n.title || "Конспект"}
-        </button>
-      ))}
-    </Modal>
   );
 }
 
@@ -488,7 +438,9 @@ function SavedTestCard({ test, best, idx, onLongPress }) {
       </div>
       <div style={{ color: t.sub, fontSize: 13, marginTop: 3 }}>
         {subtitle}
-        {best && ` · лучший результат ${best.score ?? 0}/${best.total ?? 0}`}
+        {Number(test.variant_count || test.variants?.length || 1) > 1 && ` · ${test.variant_count || test.variants.length} варианта`}
+        {testDifficultyLabel(test) && ` · ${testDifficultyLabel(test).toLowerCase()}`}
+        {best && ` · средний ${Number(best.score || 0).toFixed(1)}/${Number(best.total || 0).toFixed(1)}`}
       </div>
     </button>
   );

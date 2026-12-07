@@ -1,5 +1,6 @@
 import { getNote } from "./firestore";
 import { aiJSON, aiJSONStream, aiText, collapseRepeats, assertVisionWorks } from "./ai";
+import { ocrBatches } from "./ocrBatches";
 
 const SYSTEM_OCR =
   "Ты OCR для рукописных/печатных конспектов. "
@@ -99,7 +100,7 @@ export const SUMMARY_SIZES = {
 
 export const ALL_TEST_MODES = ["single", "multi", "quizlet", "match", "written"];
 const Q_MAX = 120;
-const OPT_MAX = 60;
+const OPT_MAX = 200;
 const OPTS_MIN = 3;
 const OPTS_MAX = 6;
 
@@ -109,10 +110,16 @@ export const TEST_SIZES = {
   intense: { single: 12, multi: 6, quizlet: 12, match: 10, written: 3, label: "Интенсив", hint: "ближе к максимуму" },
   max: { single: 15, multi: 8, quizlet: 15, match: 12, written: 4, label: "Максимум", hint: "побольше вопросов на повтор" },
 };
+export const CONTROL_COUNTS = { single: 12, multi: 8, quizlet: 0, match: 10, written: 6, label: "Контрольная" };
 const DEFAULT_COUNTS = TEST_SIZES.standard;
+
+export function testDifficultyLabel(test) {
+  return ({ easy: "Лёгкие вопросы", medium: "Средние вопросы", hard: "Сложные вопросы" })[test?.difficulty] || "";
+}
 
 export function testSizeLabel(test) {
   if (!test) return "";
+  if (test.size === "control") return CONTROL_COUNTS.label;
   const matchSize = TEST_SIZES[test.size];
   if (matchSize) return matchSize.label;
   const got = {
@@ -153,7 +160,7 @@ function buildNoteContext(notes) {
     .join("\n\n---\n\n");
 }
 
-function buildTestSystem(modes, counts = DEFAULT_COUNTS) {
+function buildTestSystem(modes, counts = DEFAULT_COUNTS, control = false, difficulty = "medium") {
   const wantSingle = modes.includes("single");
   const wantMulti = modes.includes("multi");
   const wantQuizlet = modes.includes("quizlet");
@@ -182,6 +189,12 @@ function buildTestSystem(modes, counts = DEFAULT_COUNTS) {
     + "Стиль: МНОГО коротких единиц, не длинные формулировки. "
     + `Вопрос ≤${Q_MAX} символов, вариант ответа ≤${OPT_MAX} символов. `
     + "Запрещено: «Вспомни пункт», Да/Нет, копипаст фраз конспекта, факты вне текста. "
+    + (control ? "Режим КОНТРОЛЬНАЯ: охвати все темы конспекта, сочетай вопросы на понимание, применение и связь фактов. Целевой уровень сложности задаётся выбранной сложностью ниже. " : "")
+    + ({
+      easy: "Целевая сложность ЛЁГКАЯ: в основном проверка узнавания, базовых фактов и прямого понимания; допускай немного вопросов на простое применение. Не опускайся до очевидных или тривиальных вопросов. Сложность вопросов должна слегка варьироваться около лёгкого уровня: избегай резких скачков к сложным многошаговым задачам. ",
+      medium: "Целевая сложность СРЕДНЯЯ: в основном проверка понимания, сопоставления и простого применения; добавляй немного более простых и немного более требовательных вопросов. Сложность должна слегка варьироваться около среднего уровня, без тривиальных и чрезмерно сложных выбросов. ",
+      hard: "Целевая сложность СЛОЖНАЯ: в основном проверка применения, выводов, связей между фактами и многошагового рассуждения по конспекту; допускай немного вопросов среднего уровня. Не добавляй простые вопросы на одно лишь узнавание и не выходи за материал конспекта. Сложность должна варьироваться в узком диапазоне около сложного уровня. ",
+    }[difficulty] || "")
     + (wantSingle
       ? `single: ровно ${counts.single} вопросов, kind="single", ${OPTS_MIN}–${OPTS_MAX} вариантов, correct — ЧИСЛО 0..${OPTS_MAX - 1} (один верный). `
       : "")
@@ -195,7 +208,9 @@ function buildTestSystem(modes, counts = DEFAULT_COUNTS) {
       ? `match: ровно ${counts.match} пар для сопоставления. left и right — любые связанные фрагменты из конспекта (понятие↔смысл, причина↔следствие, дата↔событие, формула↔название и т.п.); тип пар выбирай по материалу. Пары уникальны, без дублей left/right. `
       : "")
     + (wantWritten
-      ? `written: ровно ${counts.written} заданий-вопросов по конспекту. Ответ ученика — МАКСИМУМ 4 СЛОВА, поэтому спрашивай только про конкретные факты/термины/формулы/даты («Кто автор?», «Какая формула?», «Чем различаются X и Y?»), НЕ «объясни почему», «перечисли», «сравни», «охарактеризуй». Формулы и математику пиши в $...$ — это обычный текст внутри строки JSON. `
+      ? (control
+        ? `written: ровно ${counts.written} письменных заданий по конспекту. Часть — короткий ответ (1–4 слова: термин, формула, дата, факт). Часть — развёрнутый (1–2 предложения, конкретика по конспекту). Не проси эссе. Формулы и математику пиши в $...$. `
+        : `written: ровно ${counts.written} заданий-вопросов по конспекту. Ответ ученика — МАКСИМУМ 4 СЛОВА, поэтому спрашивай только про конкретные факты/термины/формулы/даты («Кто автор?», «Какая формула?», «Чем различаются X и Y?»), НЕ «объясни почему», «перечисли», «сравни», «охарактеризуй». Формулы и математику пиши в $...$ — это обычный текст внутри строки JSON. `)
       : "")
     + `Формат: ${schema}`
   );
@@ -371,33 +386,44 @@ export function normalizeTestPayload(raw, modes, counts = DEFAULT_COUNTS) {
   };
 }
 
-async function ocrFromPhotos(imageDataUrl) {
-  await assertVisionWorks(imageDataUrl);
+async function ocrFromPhotos(imageDataUrl, { proofread = true } = {}) {
+  const photos = Array.isArray(imageDataUrl) ? imageDataUrl : [imageDataUrl];
+  await assertVisionWorks(photos[0]);
 
-  const raw = await aiText({
-    name: "ocr-note",
-    system: SYSTEM_OCR,
-    prompt: OCR_PROMPT,
-    imageDataUrl,
-  });
-  const draft = collapseRepeats(raw);
+  const batches = ocrBatches(photos);
+  const drafts = [];
+  for (const batch of batches) {
+    const raw = await aiText({
+      name: "ocr-note",
+      system: SYSTEM_OCR,
+      prompt: OCR_PROMPT,
+      imageDataUrl: batch,
+    });
+    drafts.push(collapseRepeats(raw));
+  }
+  const draft = collapseRepeats(drafts.join("\n\n"));
   if (draft.length < 30) {
     throw new Error("Не удалось прочитать текст с фото — сделай кадр чётче или вставь текст вручную");
   }
+  if (!proofread) return draft;
 
   // Второй проход: вычитка — модель сверяет транскрипт с фото и правит ошибки OCR.
-  try {
-    const fixed = await aiText({
-      name: "ocr-proofread",
-      system: SYSTEM_PROOFREAD,
-      prompt: `Черновой транскрипт:\n\n${draft}`,
-      imageDataUrl,
-    });
-    const corrected = collapseRepeats(fixed);
-    return corrected.length >= 30 ? corrected : draft;
-  } catch {
-    return draft;
+  const fixed = [];
+  for (let i = 0; i < batches.length; i++) {
+    try {
+      const text = await aiText({
+        name: "ocr-proofread",
+        system: SYSTEM_PROOFREAD,
+        prompt: `Черновой транскрипт:\n\n${drafts[i]}`,
+        imageDataUrl: batches[i],
+      });
+      const corrected = collapseRepeats(text);
+      fixed.push(corrected.trim() ? corrected : drafts[i]);
+    } catch {
+      fixed.push(drafts[i]);
+    }
   }
+  return collapseRepeats(fixed.join("\n\n"));
 }
 
 /**
@@ -461,7 +487,9 @@ async function analyzeFromPhotos(imageDataUrl) {
 
 export const analyzeNote = analyzeFromPhotos;
 /** Только OCR с фото (без структурирования) — для сборки с PDF/текстом. */
-export const ocrNotePhotos = ocrFromPhotos;
+export const ocrNotePhotos = (images) => ocrFromPhotos(images);
+/** Страницы учебника: один проход вместо двух, чтобы не жечь дневной лимит. */
+export const ocrTextbookPages = (images) => ocrFromPhotos(images, { proofread: false });
 
 
 export async function generateTest(noteIds, modesOrType) {
@@ -471,10 +499,19 @@ export async function generateTest(noteIds, modesOrType) {
       ? modesOrType.modes
       : ["single"];
   const size = typeof modesOrType === "object" && modesOrType?.size;
-  const counts = Object.prototype.hasOwnProperty.call(TEST_SIZES, size)
-    ? TEST_SIZES[size]
-    : DEFAULT_COUNTS;
-  const selected = [...new Set(modes)].filter((m) => ALL_TEST_MODES.includes(m));
+  const difficulty = ["easy", "medium", "hard"].includes(modesOrType?.difficulty)
+    ? modesOrType.difficulty
+    : "medium";
+  const signal = modesOrType?.signal;
+  const control = typeof modesOrType === "object" && (modesOrType.control === true || size === "control");
+  const counts = control
+    ? CONTROL_COUNTS
+    : Object.prototype.hasOwnProperty.call(TEST_SIZES, size)
+      ? TEST_SIZES[size]
+      : DEFAULT_COUNTS;
+  const selected = [...new Set(modes)]
+    .filter((m) => ALL_TEST_MODES.includes(m))
+    .filter((m) => !control || m !== "quizlet");
   if (!selected.length) throw new Error("Выбери хотя бы один тип заданий");
 
   const notes = (await Promise.all((noteIds || []).map((id) => getNote(id).catch(() => null)))).filter(Boolean);
@@ -483,11 +520,13 @@ export async function generateTest(noteIds, modesOrType) {
 
   const raw = await aiJSON({
     name: "generate-test",
-    system: buildTestSystem(selected, counts),
+    system: buildTestSystem(selected, counts, control, difficulty),
+    signal,
     prompt: `Собери JSON только по материалу ниже. Режимы: ${selected.join(", ")}.\n\nКонспект:\n${text}`,
   });
 
   const normalized = normalizeTestPayload(raw, selected, counts);
+  if (control) normalized.quizlet = [];
   const hasChoice = normalized.questions.length > 0;
   const hasQuizlet = normalized.quizlet.length > 0;
   const hasMatch = (normalized.match?.length || 0) > 0;
@@ -498,7 +537,7 @@ export async function generateTest(noteIds, modesOrType) {
       throw new Error("Модель вернула слишком мало нормальных вопросов — попробуй ещё раз");
     }
   }
-  if (selected.includes("quizlet") && !hasQuizlet) {
+  if (!control && selected.includes("quizlet") && !normalized.quizlet.length) {
     throw new Error("Модель не вернула карточки квизлета — попробуй ещё раз");
   }
   if (selected.includes("match") && normalized.match.length < 2) {
@@ -513,11 +552,6 @@ export async function generateTest(noteIds, modesOrType) {
   return normalized;
 }
 
-/**
- * Разбор ПРИЁМОГО (обрезанного на полуслове) JSON пачки проверок.
- * Отдаём только те задания, чей объект уже закрылся — ученик видит разбор
- * задания сразу, не дожидаясь остальных.
- */
 export function parseWrittenBatch(text) {
   const s = String(text || "");
   const key = s.indexOf('"results"');

@@ -1,6 +1,7 @@
 // Ссылка на страницу учебника: node client/test/textbook-page.test.mjs
 import assert from "node:assert/strict";
 import {
+  parseTextbookLinks,
   parseTextbookPages,
   textbookLink,
   textbookPage,
@@ -31,5 +32,16 @@ assert.equal(
   textbookLink({ id: "abc", title: "Математика [10]" }, 7),
   "[Математика 10, с. 7](/textbook/abc?page=7)"
 );
+
+const links = [
+  textbookLink({ id: "abc", title: "Математика" }, 7),
+  textbookLink({ id: "abc", title: "Математика" }, 3),
+  textbookLink({ id: "xyz", title: "Физика" }, 12),
+].join("\n");
+assert.deepEqual(parseTextbookLinks(links), [
+  { bookId: "abc", pages: [3, 7] },
+  { bookId: "xyz", pages: [12] },
+]);
+assert.deepEqual(parseTextbookLinks("просто текст"), []);
 
 console.log("ok: textbook page");

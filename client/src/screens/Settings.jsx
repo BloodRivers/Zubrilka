@@ -113,7 +113,7 @@ export default function Settings({ isGuest }) {
     return onSfxChange(setSfxOn);
   }, []);
 
-  const model = getModel();
+  const [model, setModelState] = useState(getModel);
 
   // Локальный ключ + облако + события синка с других экранов
   useEffect(() => {
@@ -388,7 +388,7 @@ export default function Settings({ isGuest }) {
         theme={theme}
         options={MODEL_OPTIONS}
         value={model}
-        onChange={setModel}
+        onChange={(v) => { setModel(v); setModelState(v); }}
         title="Модель"
         placeholder={model}
         rowStyle={row(t)}

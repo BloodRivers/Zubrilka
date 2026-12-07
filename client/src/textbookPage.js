@@ -13,6 +13,21 @@ export function textbookLink(book, page) {
 
 const MAX_PAGES = 500;
 
+/** Номера страниц из markdown-ссылок конспекта: [{ bookId, pages }]. */
+export function parseTextbookLinks(text) {
+  const byBook = new Map();
+  for (const m of String(text || "").matchAll(/\/textbook\/([^)\s?]+)\?page=(\d+)\)/g)) {
+    const id = m[1];
+    const page = Number(m[2]);
+    if (!byBook.has(id)) byBook.set(id, new Set());
+    byBook.get(id).add(page);
+  }
+  return [...byBook].map(([bookId, pages]) => ({
+    bookId,
+    pages: [...pages].sort((a, b) => a - b),
+  }));
+}
+
 /**
  * Разбор ввода вроде "1-4,7,9,11-20". Возвращает отсортированные страницы
  * или ошибку, которую показываем пользователю прямо под полем.
