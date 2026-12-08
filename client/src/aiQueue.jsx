@@ -66,16 +66,20 @@ function QueueWidget() {
 
   return (
     <div style={{ position: "fixed", bottom: "calc(80px + env(safe-area-inset-bottom))", right: 16, zIndex: 250 }}>
-      {open && (
-        <>
-          <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 249 }} />
-          <div
-            style={{
-              position: "absolute", bottom: 52, right: 0, width: 280, maxHeight: 320, overflowY: "auto", zIndex: 250,
-              background: t.surface, border: `1px solid ${t.border}`, borderRadius: 16, padding: 6,
-              boxShadow: theme === "dark" ? "0 16px 40px rgba(0,0,0,0.6)" : "0 16px 40px rgba(0,0,0,0.15)",
-            }}
-          >
+      <>
+        <div onClick={() => open && setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 249, pointerEvents: open ? "auto" : "none" }} />
+        <div
+          style={{
+            position: "absolute", bottom: 52, right: 0, width: 280, maxHeight: 320, overflowY: "auto", zIndex: 250,
+            background: t.surface, border: `1px solid ${t.border}`, borderRadius: 16, padding: 6,
+            boxShadow: theme === "dark" ? "0 16px 40px rgba(0,0,0,0.6)" : "0 16px 40px rgba(0,0,0,0.15)",
+            opacity: open ? 1 : 0,
+            transform: open ? "translateY(0) scale(1)" : "translateY(8px) scale(0.96)",
+            transformOrigin: "bottom right",
+            pointerEvents: open ? "auto" : "none",
+            transition: "opacity 180ms ease, transform 180ms ease",
+          }}
+        >
             <div style={{ display: "flex", alignItems: "center", padding: "6px 10px 8px" }}>
               <span style={{ color: t.text, fontSize: 14, fontWeight: 700, flex: 1 }}>Генерация</span>
               {jobs.some((j) => !ACTIVE.has(j.status)) && (
@@ -121,8 +125,7 @@ function QueueWidget() {
               </div>
             ))}
           </div>
-        </>
-      )}
+      </>
       <button
         type="button"
         aria-label="Очередь генерации"

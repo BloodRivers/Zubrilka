@@ -78,7 +78,7 @@ function pageItemsToText(items) {
     if (y != null) lastY = y;
   }
   return out
-    .replace(/\u00ad/g, "")
+    .replace(/­/g, "")
     .replace(/-\n(?=\S)/g, "")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

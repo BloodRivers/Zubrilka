@@ -46,6 +46,23 @@ export async function getUserProfile() {
   return snap.exists() ? snap.data() : null;
 }
 
+export async function claimFeedbackPrompt() {
+  const ref = doc(db, "users", uid());
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const profile = snap.exists() ? snap.data() : null;
+    if (Number(profile?.streak?.days) <= 1 || profile?.feedback_prompted_at) return false;
+    tx.set(ref, { feedback_prompted_at: serverTimestamp() }, { merge: true });
+    return true;
+  });
+}
+
+export async function submitAnonymousFeedback(rating) {
+  const value = Number(rating);
+  if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error("Rating must be between 1 and 5");
+  return addDoc(collection(db, "feedback"), { rating: value, created_at: serverTimestamp() });
+}
+
 export async function updateUserProfile({ name, photo_url, polza_key, fcm_token, push_enabled }) {
   const patch = {};
   if (name !== undefined) patch.name = name;
@@ -511,6 +528,39 @@ export async function saveOralResult({ task, variant_id, score, max }) {
 
 export async function listOralResults() {
   const q = query(collection(db, "oral_results"), where("user_id", "==", uid()));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/** Written EGE task result (last write wins per task+variant). */
+export async function saveWrittenResultDoc(rec) {
+  const u = uid();
+  const task = Number(rec.task);
+  const variant_id = rec.variant_id;
+  return setDoc(doc(db, "written_results", `${u}_${task}_${variant_id}`), {
+    user_id: u,
+    task,
+    variant_id,
+    photos: Number(rec.photos) || 0,
+    photoHash: String(rec.photoHash || ""),
+    total: Number.isFinite(rec.total) ? Number(rec.total) : null,
+    maxTotal: Number.isFinite(rec.maxTotal) ? Number(rec.maxTotal) : 6,
+    transcript: rec.transcript || "",
+    wordCount: Number.isFinite(rec.wordCount) ? Number(rec.wordCount) : null,
+    errors: Array.isArray(rec.errors) ? rec.errors : null,
+    marks: Array.isArray(rec.marks) ? rec.marks : [],
+    whys: Array.isArray(rec.whys) ? rec.whys : [],
+    criteria: Array.isArray(rec.criteria) ? rec.criteria : [],
+    created_at: serverTimestamp(),
+  });
+}
+
+export async function deleteWrittenResultDoc(task, variant_id) {
+  return deleteDoc(doc(db, "written_results", `${uid()}_${Number(task)}_${variant_id}`));
+}
+
+export async function loadWrittenResults() {
+  const q = query(collection(db, "written_results"), where("user_id", "==", uid()));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }

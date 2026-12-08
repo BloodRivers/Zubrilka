@@ -21,7 +21,7 @@ const LOOKS = {
  * Клик по такому слову (whys[i]) показывает, что с ним не так.
  * live — пока идёт стрим; после него все слова показываются сразу.
  */
-export default function MarkedAnswer({ text, marks = [], whys = [], live = false, style }) {
+export default function MarkedAnswer({ text, marks = [], whys = [], live = false, style, hideAllOk = false, hideHint = false }) {
   const { t } = useTheme();
   const words = String(text || "").trim().split(/\s+/).filter(Boolean);
   const total = Math.min(marks.length, words.length);
@@ -44,7 +44,7 @@ export default function MarkedAnswer({ text, marks = [], whys = [], live = false
   const openLook = open != null ? LOOKS[marks[open]] : null;
   const flagged = words.some((_, i) => i < shown && LOOKS[marks[i]]);
   // Верный ответ иначе не даёт никакого сигнала — только ненулевые статусы рисуются.
-  const allOk = words.length > 0 && shown >= words.length && words.every((_, i) => marks[i] === "ok");
+  const allOk = !hideAllOk && words.length > 0 && shown >= words.length && words.every((_, i) => marks[i] === "ok");
 
   return (
     <div style={style}>
@@ -148,7 +148,7 @@ export default function MarkedAnswer({ text, marks = [], whys = [], live = false
           <span style={{ fontWeight: 600 }}>{words[open]}:</span> {reason}
         </div>
       ) : (
-        flagged && (
+        flagged && !hideHint && (
           <div style={{ color: t.sub, fontSize: 12, marginTop: 8 }}>
             Нажми на выделенное слово — покажу, что не так
           </div>

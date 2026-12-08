@@ -8,6 +8,9 @@ import { Brain } from "lucide-react";
 import { TRAINER_LIST } from "../data/trainers";
 import { ORAL_TASKS } from "../useOral";
 import { TASK_ICONS } from "./OralBank";
+import { WRITTEN_TASKS } from "../useWritten";
+import { Mail } from "lucide-react";
+const WRITTEN_TASK_ICONS = { 37: Mail };
 
 const USE_TASK_GROUPS = [
   { task: "1", title: "Части речи", ids: ["pronouns", "adverbs", "conjunctions", "prepositions", "particles"] },
@@ -54,7 +57,7 @@ export default function UseHub() {
         subject.tabs ? (
           <>
             <Segmented options={subject.tabs} value={tab} onChange={setTab} style={{ marginBottom: 12 }} />
-            {tab === "oral" ? (
+             {tab === "oral" ? (
               ORAL_TASKS.map((taskRow, i) => {
                 const Icon = TASK_ICONS[taskRow.task] || Brain;
                 return (
@@ -70,9 +73,20 @@ export default function UseHub() {
                 );
               })
             ) : (
-              <div style={{ color: t.sub, fontSize: 14, padding: "10px 0" }}>
-                {subject.tabs.find((x) => x.v === tab)?.label} — раздел скоро появится.
-              </div>
+              WRITTEN_TASKS.map((taskRow, i) => {
+                const Icon = WRITTEN_TASK_ICONS[taskRow.task] || Brain;
+                return (
+                  <ListRow
+                    key={`w-${taskRow.task}`}
+                    idx={i}
+                    borderless={i === WRITTEN_TASKS.length - 1}
+                    icon={<Icon size={20} color={t.text} strokeWidth={2} />}
+                    title={`Задание ${taskRow.task}. ${taskRow.title}`}
+                    sub={taskRow.sub}
+                    onClick={() => navigate(`/use/english/written/${taskRow.task}`, { state: { from: "/use/english" } })}
+                  />
+                );
+              })
             )}
           </>
         ) : (

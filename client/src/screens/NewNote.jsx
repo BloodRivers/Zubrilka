@@ -8,6 +8,7 @@ import { useAlert } from "../components/Alert";
 import Button from "../components/Button";
 import SizeSlider from "../components/SizeSlider";
 import UseTextbook from "../components/UseTextbook";
+import Modal from "../components/Modal";
 import { plural } from "../utils";
 import { getBookPdf } from "../bookStore";
 import { parseTextbookLinks } from "../textbookPage";
@@ -100,6 +101,7 @@ export default function NewNote() {
   const [status, setStatus] = useState(null);
   const statusTimer = useRef(null);
   const [phraseIdx, setPhraseIdx] = useState(0);
+  const [viewPhoto, setViewPhoto] = useState(null);
 
   const photos = attachments.filter((a) => a.kind === "image");
   const docs = attachments.filter((a) => a.kind !== "image");
@@ -426,12 +428,14 @@ export default function NewNote() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
           {photos.map((a) => (
             <div key={a.id} style={{ position: "relative" }}>
-              <img
-                src={a.src}
-                alt={a.name || "Фото конспекта"}
-                style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 12, border: `1px solid ${t.border}` }}
-              />
-              {removeBtn(a.id, "Убрать фото")}
+              <button type="button" onClick={() => setViewPhoto(a.src)} style={{ padding: 0, border: "none", background: "none", cursor: "pointer", display: "block" }}>
+                <img
+                  src={a.src}
+                  alt={a.name || "photo"}
+                  style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 12, border: `1px solid ${t.border}`, display: "block" }}
+                />
+              </button>
+              {removeBtn(a.id, "remove")}
             </div>
           ))}
         </div>
@@ -518,6 +522,10 @@ export default function NewNote() {
       <div style={{ color: t.sub, fontSize: 12, margin: "8px 6px 0", lineHeight: 1.4, textAlign: "center" }}>
         Анализ — запросы к ИИ. Сегодня: {aiUsedToday()}/{AI_DAILY_LIMIT}.
       </div>
+
+      <Modal open={!!viewPhoto} onClose={() => setViewPhoto(null)} title={"Фото"} maxWidth={560}>
+        {viewPhoto && <img src={viewPhoto} alt="" style={{ width: "100%", display: "block", borderRadius: 12 }} />}
+      </Modal>
 
       {busy &&
         createPortal(

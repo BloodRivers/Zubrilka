@@ -86,6 +86,8 @@ export function backOf(pathname, state) {
 
   if (/^\/trainer\//.test(pathname)) return resumeTab("/library") ?? "/library";
   if (/^\/textbook\//.test(pathname)) return resumeTab("/") ?? "/";
+  const writtenTask = pathname.match(/^\/use\/english\/written\/(\d+)\/[^/]+/);
+  if (writtenTask) return `/use/english/written/${writtenTask[1]}`;
   if (/^\/use\//.test(pathname)) return "/library";
 
   const sc = pathname.match(/^\/subject\/([^/]+)\//);

@@ -1,0 +1,103 @@
+{
+  "task": 37,
+  "title": "Электронное письмо",
+  "sub": "Личное email другу: ответить на 3 вопроса и задать 3 вопроса по теме. 100–140 слов",
+  "max": 6,
+  "formulation": "You have received an email message from your English-speaking pen-friend. Write an email to your friend. In your message answer the questions, ask 3 questions about the topic mentioned, write 100–140 words and remember the rules of email writing.",
+  "theory": {
+    "title": "Критерии ЕГЭ-2027 (задание 37)",
+    "groups": [
+      {
+        "title": "Что нужно сделать",
+        "md": "Личное электронное письмо другу по переписке.\n\n- Ответить на **3 вопроса** друга в задании.\n- Задать **3 вопроса** по теме, указанной в задании (после `...`).\n- Соблюсти стиль и правила вежливости.\n- Объём: **100–140 слов** (допустимо 90–154)."
+      },
+      {
+        "title": "6 аспектов содержания (К1)",
+        "md": "За содержание проверяются 6 аспектов:\n\n1. Ответ на 1-й вопрос друга.\n2. Ответ на 2-й вопрос друга.\n3. Ответ на 3-й вопрос друга.\n4. Заданы 3 вопроса по указанной теме.\n5. Вежливость: благодарность за письмо / положительные эмоции и надежда на дальнейшее общение.\n6. Неофициальный стиль: обращение, завершающая фраза и подпись — на отдельных строках.\n\nАспекты 1–3 зависят от формулировки задания; 4–6 — одинаковые для всех вариантов."
+      },
+      {
+        "title": "К1. Решение коммуникативной задачи (0–2)",
+        "md": "| Баллы | Критерий |\n|---|---|\n| **2** | Все аспекты раскрыты; полные ответы на 3 вопроса; заданы 3 вопроса по теме; стиль и вежливость соблюдены. Допускается **1** неполный/неточный аспект. |\n| **1** | Задание выполнено не полностью (не все аспекты раскрыты). |\n| **0** | 3+ аспектов отсутствуют, или 6 раскрыты неполно/неточно, или 1 отсутствует + 4–5 неполно, или 2 отсутствуют + 2–4 неполно, или ответ не соответствует объёму. |"
+      },
+      {
+        "title": "К2. Организация текста (0–2)",
+        "md": "| Баллы | Критерий |\n|---|---|\n| **2** | Логично; средства связи верны; текст разделён на абзацы; оформление соответствует нормам. Допускается **1** ошибка. |\n| **1** | 2–3 ошибки в организации. |\n| **0** | 4+ ошибки. |\n\nОбращение, завершающая фраза и подпись — на отдельных строках."
+      },
+      {
+        "title": "К3. Языковое оформление (0–2)",
+        "md": "| Баллы | Критерий |\n|---|---|\n| **2** | Лексика/грамматика на базовом уровне. Допускается **1–2** лексико-грамм. и/или **1–2** орф./пункт. ошибки. |\n| **1** | 3–4 лексико-грамм. и/или 3–4 орф./пункт. ошибки. |\n| **0** | 5+ лексико-грамм. и/или 5+ орф./пункт. ошибок. |"
+      },
+      {
+        "title": "Объём и подсчёт слов",
+        "md": "- Требуемый объём: **100–140 слов**. Допустимо: **90–154**.\n- **Менее 90 слов** — ответ не проверяется, **0 баллов за всё задание**.\n- **Более 154 слов** — проверяются только первые 140 слов.\n\nКак считаются слова:\n- Считаются все слова, включая обращение и подпись.\n- Краткие формы (`I'm`, `don't`, `can't`) — **1 слово**.\n- Слова через дефис (`well-known`) — **1 слово**.\n- Сокращения (`USA`, `e-mail`, `TV`) — **1 слово**.\n- Числа цифрами (`5`, `2027`) — **1 слово**."
+      },
+      {
+        "title": "Важно",
+        "tone": "danger",
+        "md": "- **Если К1 = 0 баллов, всё задание оценивается в 0** по К1, К2 и К3.\n- **Менее 90 слов** — 0 баллов, работа не проверяется.\n- Не забудь 3 вопроса по теме из задания (последняя строка письма после `...`) — это отдельный аспект К1.\n- Обращение, прощание и подпись — каждый на отдельной строке."
+      }
+    ]
+  },
+  "variants": [
+    {
+      "id": "37-01",
+      "title": "Вариант 1",
+      "from": "Ben@mail.uk",
+      "to": "Russian_friend@ege.ru",
+      "subject": "Holidays",
+      "excerpt": "...I'm doing a project on \"Holidays in Different Countries of the World.\" I've learnt that in Russia, Victory Day is celebrated on May 9th. What event does this holiday commemorate? What official events are held on this day? What do you and your family usually do on this day?\n...I've joined a local volunteer group...",
+      "writeTo": "Ben",
+      "askAbout": "the volunteer group",
+      "questions": [
+        "What event does this holiday commemorate?",
+        "What official events are held on this day?",
+        "What do you and your family usually do on this day?"
+      ]
+    },
+    {
+      "id": "37-02",
+      "title": "Вариант 2",
+      "from": "Alice@mail.uk",
+      "to": "Russian_friend@ege.ru",
+      "subject": "School life",
+      "excerpt": "...I'm doing a project on \"School Life in Different Countries.\" I know that Russian students usually finish school at the age of 17. How many years do you study at school? What subjects are compulsory for all students? What is your favourite school subject and why?\n...I've just started learning to play the guitar...",
+      "writeTo": "Alice",
+      "askAbout": "learning to play the guitar",
+      "questions": [
+        "How many years do you study at school?",
+        "What subjects are compulsory for all students?",
+        "What is your favourite school subject and why?"
+      ]
+    },
+    {
+      "id": "37-03",
+      "title": "Вариант 3",
+      "from": "Tom@mail.uk",
+      "to": "Russian_friend@ege.ru",
+      "subject": "Sports",
+      "excerpt": "...I'm doing a project on \"Popular Sports Among Teenagers.\" I've read that many Russian teenagers are fond of football and hockey. What sports are popular with teenagers in your region? Do you do any sports regularly? What sports facilities are there in your school?\n...I've recently started watching documentaries about space...",
+      "writeTo": "Tom",
+      "askAbout": "documentaries about space",
+      "questions": [
+        "What sports are popular with teenagers in your region?",
+        "Do you do any sports regularly?",
+        "What sports facilities are there in your school?"
+      ]
+    },
+    {
+      "id": "37-04",
+      "title": "Вариант 4",
+      "from": "Sean@mail.uk",
+      "to": "Russian_friend@ege.ru",
+      "subject": "Career Choice",
+      "excerpt": "...I've finally told my parents I'm going to become a professional musician and play with my band. The news drove them into a fury. They insist I should get an education in law and give up my 'stupid dreams'. Have you made your career choice yet? What's your parents' opinion of your choice? How would you react if your parents disapproved of your career decision? I badly need your advice...",
+      "writeTo": "Sean",
+      "askAbout": "his music band",
+      "questions": [
+        "Have you made your career choice yet?",
+        "What's your parents' opinion of your choice?",
+        "How would you react if your parents disapproved of your career decision?"
+      ]
+    }
+  ]
+}

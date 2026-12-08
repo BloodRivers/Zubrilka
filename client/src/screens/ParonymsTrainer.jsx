@@ -145,7 +145,7 @@ export default function ParonymsTrainer() {
           )}
           <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.35, minHeight: 64, color: t.text }}>
             {before}
-            <span style={{ borderBottom: `2.5px solid ${t.invBg}`, padding: "0 10px" }}>{"\u00A0\u00A0\u00A0\u00A0\u00A0"}</span>
+            <span style={{ borderBottom: `2.5px solid ${t.invBg}`, padding: "0 10px" }}>{"     "}</span>
             {after}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 24 }}>

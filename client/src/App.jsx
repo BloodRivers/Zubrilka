@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from
 import { onAuthStateChanged, deleteUser, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
-import { updateUserProfile, syncLeaderboardEntry } from "./api/firestore";
+import { claimFeedbackPrompt, updateUserProfile, syncLeaderboardEntry } from "./api/firestore";
 import { ThemeProvider, useTheme } from "./theme/ThemeContext";
 import { EASE } from "./theme/theme";
 import { AlertProvider, useAlert } from "./components/Alert";
@@ -19,6 +19,7 @@ import { syncPushTokenIfGranted } from "./api/push";
 import UpdateBanner from "./components/UpdateBanner";
 import { AiQueueProvider } from "./aiQueue";
 import Snow from "./components/Snow";
+import FeedbackPrompt from "./components/FeedbackPrompt";
 import { showSnowOn } from "./snow";
 import Login from "./screens/Login";
 import Subjects, { DAILY_QUOTE } from "./screens/Subjects";
@@ -26,6 +27,7 @@ import Trainer from "./screens/Trainer";
 import UseHub, { USE_SUBJECTS } from "./screens/UseHub";
 import OralBank from "./screens/OralBank";
 import OralTask from "./screens/OralTask";
+import WrittenTrainer from "./screens/WrittenTrainer";
 import SubjectHub from "./screens/SubjectHub";
 import NewNote from "./screens/NewNote";
 import NoteDetail from "./screens/NoteDetail";
@@ -69,6 +71,7 @@ function titleFor(path) {
   return t?.title || "Тренажёр";
 }
   if (/^\/use\/english\/oral\//.test(path)) return "Устная часть";
+  if (/^\/use\/english\/written\//.test(path)) return "Задание 37. Электронное письмо";
 if (/^\/use\//.test(path)) {
   const s = USE_SUBJECTS.find((x) => path.startsWith(`/use/${x.id}`));
   return s?.title || "ЕГЭ";
@@ -262,6 +265,8 @@ function Shell() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [consentPending, setConsentPending] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const feedbackCheckRef = useRef(null);
   const [userName, setUserName] = useState("");
   const [nameReady, setNameReady] = useState(true);
   const [minBoot, setMinBoot] = useState(true);
@@ -507,6 +512,22 @@ function Shell() {
 
   const legalPath = /^\/(terms|privacy|cookies)(\/|$)/.test(location.pathname);
   const inOralTask = /^\/use\/english\/oral\/\d+\/[\w-]+$/.test(location.pathname);
+
+  useEffect(() => {
+    if (!user || isGuest || !bootDone || consentPending || legalPath) return;
+    if (feedbackCheckRef.current === user.uid) return;
+    feedbackCheckRef.current = user.uid;
+    let alive = true;
+    (async () => {
+      try {
+        const shouldShow = await claimFeedbackPrompt();
+        if (alive && shouldShow) setFeedbackOpen(true);
+      } catch {
+        // Feedback prompt can wait until next app entry if profile is unavailable.
+      }
+    })();
+    return () => { alive = false; };
+  }, [user, isGuest, bootDone, consentPending, legalPath]);
 
   const acceptConsent = () => {
     if (!user) return;
@@ -785,6 +806,8 @@ function Shell() {
               <Route path="/use/:slug" element={<UseHub />} />
               <Route path="/use/english/oral/:task/:variant" element={<OralTask />} />
               <Route path="/use/english/oral/:task" element={<OralBank />} />
+              <Route path="/use/english/written/:task/:variant" element={<WrittenTrainer />} />
+              <Route path="/use/english/written/:task" element={<WrittenTrainer />} />
               <Route path="/account" element={isGuest ? <GuestBlock /> : <Account />} />
               <Route path="/leaderboard" element={isGuest ? <GuestBlock /> : <Leaderboard />} />
               <Route path="/library" element={<Library />} />
@@ -818,6 +841,7 @@ function Shell() {
             readCookies={!!user && localStorage.getItem(`zubrilka:read:cookies:${user.uid}`) === "1"}
           />
         )}
+        {feedbackOpen && <FeedbackPrompt onClose={() => setFeedbackOpen(false)} />}
         {showBoot && createPortal(bootOverlay, document.body)}
       </div>
     </div>

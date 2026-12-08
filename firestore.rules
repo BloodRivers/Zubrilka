@@ -79,5 +79,22 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
       allow update, delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
+
+    match /written_results/{id} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['rating', 'created_at'])
+        && request.resource.data.keys().hasAll(['rating', 'created_at'])
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.created_at == request.time;
+      allow read, update, delete: if false;
+    }
   }
 }

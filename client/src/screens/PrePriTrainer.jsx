@@ -185,7 +185,7 @@ export default function PrePriTrainer() {
           <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: "0.03em", minHeight: 48, color: t.text }}>
             {before}
             <span style={{ borderBottom: `2.5px solid ${t.invBg}`, padding: "0 10px", minWidth: 78, display: "inline-block" }}>
-              {input ? input.toUpperCase() : "\u00A0"}
+              {input ? input.toUpperCase() : " "}
             </span>
             {after}
           </div>

@@ -97,7 +97,7 @@ function parseInline(src) {
   return badgesLast(nodes);
 }
 
-const LIST_RE = /^(\s*)([-*+•\u2014]|\d{1,3}[.)])\s+(.*)$/;
+const LIST_RE = /^(\s*)([-*+•—]|\d{1,3}[.)])\s+(.*)$/;
 
 function tableRow(line) {
   const t = line.trim();

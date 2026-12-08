@@ -64,8 +64,8 @@ async function unzipEntry(bytes, name) {
 // ponytail: только основной текст — без стилей, колонтитулов, сносок и картинок.
 // Таблицы склеиваются табуляцией; на конспект этого хватает.
 function docxXmlToText(xml) {
-  const P = "\uE001"; // конец абзаца или строки таблицы
-  const CELL = "\uE000"; // конец абзаца ВНУТРИ ячейки таблицы — это граница ячейки
+  const P = ""; // конец абзаца или строки таблицы
+  const CELL = ""; // конец абзаца ВНУТРИ ячейки таблицы — это граница ячейки
   return xml
     .replace(/<w:tab\b[^>]*\/>/g, "\t")
     .replace(/<w:br\b[^>]*\/>/g, P)
@@ -81,7 +81,7 @@ function docxXmlToText(xml) {
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, "&") // строго последним: &amp;lt; не должен стать «<»
-    .replace(/\u00a0/g, " ")
+    .replace(/ /g, " ")
     .replace(new RegExp(`[ \\t]*${CELL}[ \\t]*`, "g"), "\t")
     .replace(new RegExp(P, "g"), "\n\n")
     .replace(/ {2,}/g, " ")

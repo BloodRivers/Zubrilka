@@ -91,7 +91,7 @@ function TruthTable({ item, t }) {
                     borderRight: ci === row.length - 1 ? "none" : `1px solid ${t.border}`,
                   }}
                 >
-                  {cell === "" ? "\u00A0" : cell}
+                  {cell === "" ? " " : cell}
                 </td>
               ))}
             </tr>

@@ -128,7 +128,7 @@ export default function NnTrainer() {
                 transition: "background .15s, color .15s, box-shadow .15s",
               }}
             >
-              {filled || "\u00A0"}
+              {filled || " "}
             </span>
             {after}
           </div>
