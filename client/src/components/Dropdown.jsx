@@ -34,7 +34,7 @@ export default function Dropdown({
   return (
     <div
       onClick={() => setOpen((o) => !o)}
-      style={{ position: "relative", ...rowStyle, ...(maxLabelWidth ? { display: "flex", alignItems: "center", boxSizing: "border-box" } : {}), justifyContent: "space-between", gap: 12, cursor: "pointer", zIndex: open ? 30 : undefined }}
+      style={{ position: "relative", display: "flex", alignItems: "center", boxSizing: "border-box", ...rowStyle, justifyContent: "space-between", gap: 12, cursor: "pointer", zIndex: open ? 30 : undefined }}
     >
       {title && <span style={{ color: t.text, fontSize: 15, pointerEvents: "none", flexShrink: maxLabelWidth ? 0 : undefined }}>{title}</span>}
       <span

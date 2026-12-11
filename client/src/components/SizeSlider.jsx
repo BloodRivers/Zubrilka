@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { EASE } from "../theme/theme";
 
-export default function SizeSlider({ options, value, onChange, t }) {
+export default function SizeSlider({ options, value, onChange, t, stream = true, compact = false, hideTicks = false, animateValue = true, valueWidth = 118 }) {
   const trackRef = useRef(null);
   const initIdx = Math.max(0, options.findIndex((o) => o.id === value));
   const [live, setLive] = useState(false);
@@ -11,7 +11,9 @@ export default function SizeSlider({ options, value, onChange, t }) {
   const count = options.length;
   const active = options[idx] || options[0];
   const pct = (count > 1 ? idx / (count - 1) : 0) * 100;
-  const stream = idx === count - 1;
+  const railInset = count > 1 ? 14 : 0;
+  const knobLeft = `calc(${railInset}px + (100% - ${railInset * 2}px) * ${pct / 100})`;
+  const wave = stream && count > 1 && idx === count - 1;
 
   const setIdx = (v) => {
     idxRef.current = v;
@@ -20,7 +22,8 @@ export default function SizeSlider({ options, value, onChange, t }) {
 
   const posFromEvent = (e) => {
     const rect = trackRef.current.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const insetPx = count > 1 ? 14 : 0;
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left - insetPx) / Math.max(1, rect.width - insetPx * 2)));
     return Math.round(frac * (count - 1));
   };
 
@@ -41,22 +44,22 @@ export default function SizeSlider({ options, value, onChange, t }) {
   };
 
   return (
-    <div style={{ margin: "14px 0 22px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+    <div style={{ margin: compact ? "4px 0 8px" : "14px 0 22px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: compact ? 8 : 18 }}>
         <div
           ref={trackRef}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          style={{ position: "relative", flex: 1, height: 40, cursor: "pointer", touchAction: "none" }}
+          style={{ position: "relative", flex: 1, minWidth: 0, height: 40, cursor: "pointer", touchAction: "none" }}
         >
           <div
             style={{
               position: "absolute",
               top: "50%",
-              left: 0,
-              right: 0,
+              left: railInset,
+              right: railInset,
               height: 16,
               transform: "translateY(-50%)",
               borderRadius: 999,
@@ -68,8 +71,8 @@ export default function SizeSlider({ options, value, onChange, t }) {
             style={{
               position: "absolute",
               top: "50%",
-              left: 0,
-              width: `${pct}%`,
+              left: railInset,
+              width: `calc((100% - ${railInset * 2}px) * ${pct / 100})`,
               height: 16,
               transform: "translateY(-50%)",
               borderRadius: 999,
@@ -78,7 +81,7 @@ export default function SizeSlider({ options, value, onChange, t }) {
               transition: live ? "none" : `width 220ms ${EASE}`,
             }}
           >
-            {stream && (
+            {wave && (
               <div
                 style={{
                   position: "absolute",
@@ -90,13 +93,13 @@ export default function SizeSlider({ options, value, onChange, t }) {
               />
             )}
           </div>
-          {count > 1 && options.map((o, i) => (
+          {count > 1 && !hideTicks && options.map((o, i) => (
             <div
               key={o.id}
               style={{
                 position: "absolute",
                 top: "50%",
-                left: `${(i / (count - 1)) * 100}%`,
+                left: `calc(${railInset}px + (100% - ${railInset * 2}px) * ${i / (count - 1)})`,
                 width: 2,
                 height: 8,
                 transform: "translate(-50%, -50%)",
@@ -111,7 +114,7 @@ export default function SizeSlider({ options, value, onChange, t }) {
             style={{
               position: "absolute",
               top: "50%",
-              left: `${pct}%`,
+              left: knobLeft,
               width: 28,
               height: 28,
               transform: "translate(-50%, -50%)",
@@ -125,15 +128,14 @@ export default function SizeSlider({ options, value, onChange, t }) {
           />
         </div>
         <div
-          key={active.id}
-          className="swap"
+          className={animateValue ? "swap" : undefined}
           style={{
-            width: 118,
+            width: valueWidth,
             flexShrink: 0,
             fontSize: 14,
             fontWeight: 700,
             textAlign: "center",
-            color: stream ? "#3B82F6" : t.text,
+            color: wave ? "#3B82F6" : t.text,
             whiteSpace: "nowrap",
             transition: "color 200ms ease",
           }}
@@ -141,9 +143,7 @@ export default function SizeSlider({ options, value, onChange, t }) {
           {active.label}
         </div>
       </div>
-      <div key={`hint-${active.id}`} className="swap" style={{ color: t.sub, fontSize: 12.5, marginTop: 10 }}>
-        {active.hint}
-      </div>
+      {!compact && <div key={`hint-${active.id}`} className="swap" style={{ color: t.sub, fontSize: 12.5, marginTop: 10 }}>{active.hint}</div>}
     </div>
   );
 }

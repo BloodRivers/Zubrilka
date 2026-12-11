@@ -71,6 +71,7 @@ function AlertModal({ title, message, leaving, onClose, okLabel, onConfirm, conf
       onClose={onClose}
       leaving={leaving}
       maxWidth={300}
+      zIndex={700}
       radius={20}
       pad="26px 20px 20px 20px"
       bodyAnim={shake && !leaving ? "shakeX 450ms cubic-bezier(0.36,0.07,0.19,0.97)" : undefined}
