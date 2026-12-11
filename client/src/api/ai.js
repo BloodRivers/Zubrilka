@@ -335,6 +335,7 @@ async function callPolza({
   system,
   prompt,
   imageDataUrl,
+  inlineImages = false,
   maxTokens,
   name = "ai",
   jsonMode = false,
@@ -350,7 +351,9 @@ async function callPolza({
   const localImgs = Array.isArray(imageDataUrl) ? imageDataUrl : imageDataUrl ? [imageDataUrl] : [];
   const imageUrls = [];
   for (let i = 0; i < localImgs.length; i++) {
-    imageUrls.push(await uploadToStorage(localImgs[i], KEY, i, localImgs.length));
+    imageUrls.push(inlineImages
+      ? localImgs[i]
+      : await uploadToStorage(localImgs[i], KEY, i, localImgs.length));
   }
 
   const baseBody = {
@@ -427,18 +430,26 @@ async function callPolza({
           }
         }
 
-        // Обрыв по потолку модели раньше проходил молча: JSON закрывался,
-        // а retelling/summary оставались пустыми. Повтор не поможет — режем один раз.
+        let innerText = data?.choices?.[0]?.message?.content ?? "";
+        if (!String(innerText).trim()) throw new Error("Модель вернула пустой ответ");
+        // Some providers mark a response as length-limited even when JSON payload is complete.
+        // Accept complete JSON first; report truncation only when parsing actually fails.
+        if (finishReasonOf(data) === "length" && jsonMode) {
+          try {
+            const json = parseJSON(innerText);
+            pushLog({ ts: Date.now(), name, model: MODEL, ok: true, imgs: imageUrls.length, provider: data.provider, prompt_tokens: promptTokens, image_tokens: imageTokens, out: String(innerText).slice(0, 1500) });
+            return { json, usage, model: MODEL, provider: data.provider };
+          } catch {
+            const e = new Error("Ответ модели обрезан по лимиту длины. Сократи запрос и повтори проверку.");
+            e.noRetry = true;
+            throw e;
+          }
+        }
         if (finishReasonOf(data) === "length") {
-          const e = new Error(
-            "Ответ модели оборвался по лимиту генерации — попробуй файл поменьше или разбей его на части"
-          );
+          const e = new Error("Ответ модели обрезан по лимиту длины. Сократи запрос и повтори.");
           e.noRetry = true;
           throw e;
         }
-
-        let innerText = data?.choices?.[0]?.message?.content ?? "";
-        if (!String(innerText).trim()) throw new Error("Модель вернула пустой ответ");
         // Схлопывание строк ломает JSON (режет абзацы по \n\n) — только для plain text.
         if (!jsonMode) innerText = collapseRepeats(innerText);
         if (looksLoopy(innerText)) throw new Error("Модель зациклилась на повторах");

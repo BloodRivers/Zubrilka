@@ -20,12 +20,14 @@ const USE_TASK_GROUPS = [
   { task: "5", title: "Паронимы", ids: ["paronyms"] },
   { task: "9", title: "Корни", ids: ["roots"] },
   { task: "10", title: "Приставки ПРЕ- и ПРИ-", ids: ["prepri"] },
+  { task: "13", title: "Уравнения", ids: ["math-equations"] },
   { task: "15", title: "Н и НН", ids: ["n-nn"] },
   { task: "22", title: "Средства выразительности", ids: ["expressive-means"] },
 ];
 
 export const USE_SUBJECTS = [
   { id: "russian", title: "Русский язык", sub: "Задания по русскому языку" },
+  { id: "math-profile", title: "Математика (профиль)", sub: "Задания по профильной математике" },
   { id: "informatics", title: "Информатика", sub: "Задания по информатике" },
   {
     id: "english",

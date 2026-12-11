@@ -13,4 +13,5 @@ export const TRAINER_LIST = [
   { id: "n-nn", title: "Н и НН", sub: "Н или НН в прилагательных и причастиях, теория и разбор слов", useSubject: "russian" },
   { id: "expressive-means", title: "Средства выразительности", sub: "Задание 22: тропы и фигуры речи", useSubject: "russian" },
   { id: "inf-task2", title: "Таблицы истинности", sub: "Задание 2 ЕГЭ — восстанови столбцы по фрагменту таблицы", useSubject: "informatics" },
+  { id: "math-equations", title: "Уравнения", sub: "Задание 13 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
 ];
