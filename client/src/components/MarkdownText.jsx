@@ -306,7 +306,7 @@ function List({ items, t, k }) {
   );
 }
 
-function Table({ headers, rows, t }) {
+function Table({ headers, rows, t, uppercaseHeaders = true }) {
   const lastCol = headers.length - 1;
   return (
     <div style={{ overflowX: "auto", margin: "10px 0" }}>
@@ -331,7 +331,7 @@ function Table({ headers, rows, t }) {
                   padding: "10px 14px",
                   fontSize: 12,
                   fontWeight: 700,
-                  textTransform: "uppercase",
+                  textTransform: uppercaseHeaders ? "uppercase" : "none",
                   letterSpacing: "0.04em",
                   color: t.sub,
                   background: t.raised,
@@ -371,7 +371,7 @@ function Table({ headers, rows, t }) {
   );
 }
 
-export default function MarkdownText({ text, t, style }) {
+export default function MarkdownText({ text, t, style, uppercaseTableHeaders = true }) {
   const blocks = useMemo(() => parseBlocks(text), [text]);
   return (
     <div style={{ fontSize: 13, ...style }}>
@@ -401,7 +401,7 @@ export default function MarkdownText({ text, t, style }) {
           case "list":
             return <div key={k} style={{ margin: "8px 0" }}><List items={b.items} t={t} k={k} /></div>;
           case "table":
-            return <Table key={k} headers={b.headers} rows={b.rows} t={t} />;
+            return <Table key={k} headers={b.headers} rows={b.rows} t={t} uppercaseHeaders={uppercaseTableHeaders} />;
           case "quote": {
             const found = /\[\[([^\]]+)\]\]/.exec(b.text);
             const badge = found && badgeTheme(found[1]);

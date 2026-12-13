@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
+import { sfx } from "../sfx";
 
 /** Compact iOS-like switch with clear on/off contrast. */
-export default function Switch({ on, disabled }) {
+export default function Switch({ on, disabled, silent }) {
   const { t, theme } = useTheme();
   const ref = useRef(null);
+  const previousOn = useRef(on);
   const [pressed, setPressed] = useState(false);
   const trackOn = t.invBg;
   const trackOff = theme === "dark" ? "#3A3A3A" : "#D8D8D8";
   // Шарик всегда контрастен к треку
   const knob = on ? t.inv : theme === "dark" ? "#F5F5F5" : "#FFFFFF";
+
+  useEffect(() => {
+    if (previousOn.current !== on && !disabled && !silent) sfx.tap();
+    previousOn.current = on;
+  }, [on, disabled, silent]);
 
   useEffect(() => {
     const host = ref.current?.closest("button") || ref.current;

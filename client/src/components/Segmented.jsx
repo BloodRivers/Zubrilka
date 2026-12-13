@@ -15,7 +15,9 @@ export default function Segmented({ options, value, onChange, style, labelStyle 
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+    };
   }, [options.length]);
 
   return (

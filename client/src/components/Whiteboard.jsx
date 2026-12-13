@@ -1,24 +1,25 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { MoveDiagonal2 } from "lucide-react";
-import { clampScale, snapLine } from "../utils/whiteboard";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import { clampScale, liveSegments, snapLine, smoothStrokePoints, strokeBounds, widthRuns } from "../utils/whiteboard";
+import MathText from "./MathText";
 
 const BASE = 2.4;
 const PEN_MIN = 1.2;
 const PEN_MAX = 3.8;
-const ERASER_RATIO = 8;
-const MAP_MARK = "#888888";
+export const ERASER_RATIO = 8;
 
-function widthFor(event, eraser, thickness) {
-  if (eraser) return (thickness || BASE) * ERASER_RATIO;
-  if (event.pointerType !== "pen") return thickness || BASE;
+function widthFor(event, eraser, thickness, eraserThickness, pressure = true) {
+  if (eraser) return eraserThickness || BASE * ERASER_RATIO;
+  if (!pressure || event.pointerType !== "pen") return thickness || BASE;
   const p = Number(event.pressure) || 0.5;
   return (PEN_MIN + p * (PEN_MAX - PEN_MIN)) * ((thickness || BASE) / BASE);
 }
 
 function touchesBounds(point, bounds, radius = 0) {
   if (!bounds) return false;
-  const nearestX = Math.max(bounds.x, Math.min(point.x, bounds.x + bounds.side));
-  const nearestY = Math.max(bounds.y, Math.min(point.y, bounds.y + bounds.side));
+  const nearestX = Math.max(bounds.x, Math.min(point.x, bounds.x + bounds.width));
+  const nearestY = Math.max(bounds.y, Math.min(point.y, bounds.y + bounds.height));
   return Math.hypot(point.x - nearestX, point.y - nearestY) <= radius;
 }
 
@@ -27,37 +28,45 @@ function isTyping(el) {
   return tag === "INPUT" || tag === "TEXTAREA" || el?.isContentEditable;
 }
 
+// Готовые Path2D и границы штриха: при панораме и зуме их не нужно считать заново.
+const strokeCache = new WeakMap();
+
+function prepareStroke(s) {
+  let entry = strokeCache.get(s);
+  // Живой штрих растёт (push), ровная линия заменяет массив points.
+  if (!entry || entry.points !== s.points || entry.count !== s.points.length) {
+    const runs = widthRuns(smoothStrokePoints(s.points, s.smoothing), s.width).map(({ width, points }) => {
+      const path = new Path2D();
+      path.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) path.lineTo(points[i].x, points[i].y);
+      return { width, path };
+    });
+    entry = { points: s.points, count: s.points.length, runs, bounds: strokeBounds(s) };
+    strokeCache.set(s, entry);
+  }
+  return entry;
+}
+
 function drawStroke(ctx, s) {
-  if (!s.points.length) return;
-  const width = s.width;
+  const pts = s.points;
+  if (!pts.length) return;
   ctx.globalCompositeOperation = s.eraser ? "destination-out" : "source-over";
   ctx.strokeStyle = s.eraser ? "#000" : s.color;
   ctx.fillStyle = s.eraser ? "#000" : s.color;
-  if (s.points.length === 1) {
-    const p = s.points[0];
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (pts.length === 1) {
+    const p = pts[0];
     ctx.beginPath();
-    ctx.arc(p.x, p.y, width / 2, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, (p.w || s.width) / 2, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(s.points[0].x, s.points[0].y);
-  if (s.smoothing > 0 && s.points.length > 2) {
-    const strength = s.smoothing / 100;
-    for (let i = 1; i < s.points.length - 1; i++) {
-      const p = s.points[i];
-      const n = s.points[i + 1];
-      const mx = (p.x + n.x) / 2;
-      const my = (p.y + n.y) / 2;
-      ctx.quadraticCurveTo(p.x, p.y, mx * strength + p.x * (1 - strength), my * strength + p.y * (1 - strength));
-    }
-    const last = s.points[s.points.length - 1];
-    ctx.lineTo(last.x, last.y);
-  } else {
-    for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+  // Ширина меняется по нажиму пера, поэтому путь разбит на пачки по толщине.
+  for (const run of prepareStroke(s).runs) {
+    ctx.lineWidth = run.width;
+    ctx.stroke(run.path);
   }
-  ctx.stroke();
 }
 
 function visibleInkBounds(strokes, paper) {
@@ -125,15 +134,20 @@ const Whiteboard = forwardRef(function Whiteboard(
     gridColor = "rgba(0,0,0,0.08)",
     eraser = false,
     strokeThickness = BASE,
+    eraserThickness = BASE * ERASER_RATIO,
+    readPressure = true,
     penSmoothing = 0,
-    minimap = false,
-    errorBox = null,
+    errorBoxes = [],
+    onErrorDismiss = null,
     lockSnapshot = false,
+    loading = false,
   },
   ref
 ) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const tailRef = useRef(null); // последнее звено живого штриха
+  const penCursorRef = useRef(null);
   const eraserCursorRef = useRef(null);
   const ctxRef = useRef(null);
   const snapshotBoundsRef = useRef(null);
@@ -142,6 +156,7 @@ const Whiteboard = forwardRef(function Whiteboard(
   const inkBoundsRef = useRef(null);
   const redoRef = useRef([]);
   const viewRef = useRef({ scale: 1, tx: 0, ty: 0 });
+  const renderedViewRef = useRef({ scale: 1, tx: 0, ty: 0 });
   const drawing = useRef(null);
   const panning = useRef(null);
   const gesture = useRef(null);
@@ -149,22 +164,37 @@ const Whiteboard = forwardRef(function Whiteboard(
   const blockTouch = useRef(false);
   const sawPen = useRef(false);
   const spaceRef = useRef(false);
-  const miniRef = useRef(null);
-  const miniMapRef = useRef(null);
-  const miniDrag = useRef(null);
-  const miniResize = useRef(null);
   const zoomAnimation = useRef(0);
+  const frameRef = useRef(0);
 
   const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 });
-  const [version, setVersion] = useState(0);
-  const [miniSize, setMiniSize] = useState({ w: 220, h: 132 });
+  const [, setVersion] = useState(0);
+  const [activeError, setActiveError] = useState("");
+  const [showExplain, setShowExplain] = useState(false);
   const [, forceSpace] = useState(0);
+  // Новая проверка (пустой список) закрывает окно прошлой.
+  useEffect(() => {
+    if (!errorBoxes.length) setActiveError("");
+  }, [errorBoxes]);
 
   const bump = () => setVersion((v) => v + 1);
 
+  // Pointer events use viewport pixels; board view uses wrapper CSS pixels.
+  // Normalize through wrapper bounds so outer CSS zoom/scale cannot skew input.
+  const clientToBoard = (clientX, clientY) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return { x: clientX, y: clientY };
+    const rect = wrap.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) * (wrap.clientWidth / (rect.width || wrap.clientWidth || 1)),
+      y: (clientY - rect.top) * (wrap.clientHeight / (rect.height || wrap.clientHeight || 1)),
+    };
+  };
+
   useEffect(() => {
     if (!eraser && eraserCursorRef.current) eraserCursorRef.current.style.visibility = "hidden";
-  }, [eraser]);
+    if ((eraser || tool === "hand") && penCursorRef.current) penCursorRef.current.style.visibility = "hidden";
+  }, [eraser, tool]);
 
   const notifyHistory = () => {
     onHistory?.({
@@ -174,59 +204,76 @@ const Whiteboard = forwardRef(function Whiteboard(
     });
   };
 
+  const clearTail = () => {
+    const tail = tailRef.current;
+    const ctx = tail?.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, tail.width, tail.height);
+  };
+
   const redraw = () => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    clearTail();
     const canvas = canvasRef.current;
     const ctx = ctxRef.current;
     if (!canvas || !ctx) return;
     const dpr = dprRef.current;
     const v = viewRef.current;
+    const previous = renderedViewRef.current;
+    renderedViewRef.current = { ...v };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.tx, dpr * v.ty);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (const s of strokesRef.current) drawStroke(ctx, s);
+    // Штрихи за пределами экрана не рисуем.
+    const left = -v.tx / v.scale;
+    const top = -v.ty / v.scale;
+    const right = left + canvas.width / dpr / v.scale;
+    const bottom = top + canvas.height / dpr / v.scale;
+    for (const s of strokesRef.current) {
+      const b = prepareStroke(s).bounds;
+      if (b && (b.maxX < left || b.minX > right || b.maxY < top || b.minY > bottom)) continue;
+      drawStroke(ctx, s);
+    }
     ctx.globalCompositeOperation = "source-over";
+    setView((current) => current.scale === v.scale && current.tx === v.tx && current.ty === v.ty ? current : v);
+    if (previous.scale !== v.scale) onView?.({ scale: v.scale });
   };
 
+  // Не чаще одной перерисовки за кадр, сколько бы событий ни пришло.
+  const requestRedraw = () => {
+    if (!frameRef.current) frameRef.current = requestAnimationFrame(redraw);
+  };
+
+  // Границы записи считаем по точкам: чтение пикселей холста тормозило каждый отрыв пера.
   const measureInkBounds = () => {
-    const canvas = canvasRef.current;
-    const ctx = ctxRef.current;
-    if (!canvas || !ctx) return;
-    const { width, height } = canvas;
-    const pixels = ctx.getImageData(0, 0, width, height).data;
-    let minX = width, minY = height, maxX = -1, maxY = -1;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0, i = (y * width) * 4 + 3; x < width; x++, i += 4) {
-        if (pixels[i] === 0) continue;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
+    let box = null;
+    for (const s of strokesRef.current) {
+      const b = s.eraser ? null : prepareStroke(s).bounds;
+      if (!b) continue;
+      box = box
+        ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) }
+        : b;
     }
-    if (maxX < 0) { inkBoundsRef.current = null; }
-    else {
-      const v = viewRef.current;
-      const dpr = dprRef.current;
-      inkBoundsRef.current = {
-        minX: (minX / dpr - v.tx) / v.scale,
-        minY: (minY / dpr - v.ty) / v.scale,
-        maxX: (maxX / dpr - v.tx) / v.scale,
-        maxY: (maxY / dpr - v.ty) / v.scale,
-      };
-    }
+    inkBoundsRef.current = box;
   };
 
   const setup = () => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
-    const rect = wrap.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     dprRef.current = dpr;
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas.width = Math.max(1, Math.floor(wrap.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(wrap.clientHeight * dpr));
+    if (tailRef.current) {
+      tailRef.current.width = canvas.width;
+      tailRef.current.height = canvas.height;
+    }
+    // Без willReadFrequently: этот флаг отключает GPU-отрисовку.
     ctxRef.current = canvas.getContext("2d");
     redraw();
     onView?.({ scale: viewRef.current.scale });
@@ -242,11 +289,16 @@ const Whiteboard = forwardRef(function Whiteboard(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const applyView = (next) => {
+  useEffect(() => () => {
+    cancelAnimationFrame(zoomAnimation.current);
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+  }, []);
+
+  const clampView = (next) => {
     const canvas = canvasRef.current;
-    const points = strokesRef.current.filter((s) => !s.eraser).flatMap((s) => s.points);
-    if (canvas && points.length) {
-      const bounds = points.reduce((b, p) => ({ minX: Math.min(b.minX, p.x), minY: Math.min(b.minY, p.y), maxX: Math.max(b.maxX, p.x), maxY: Math.max(b.maxY, p.y) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+    const bounds = inkBoundsRef.current;
+    if (canvas && bounds) {
       const clampAxis = (pos, size, min, max) => {
         const margin = (size / next.scale) * 3;
         const a = size - (max + margin) * next.scale;
@@ -255,11 +307,25 @@ const Whiteboard = forwardRef(function Whiteboard(
       };
       next = { ...next, tx: clampAxis(next.tx, canvas.clientWidth, bounds.minX, bounds.maxX), ty: clampAxis(next.ty, canvas.clientHeight, bounds.minY, bounds.maxY) };
     }
-    viewRef.current = next;
-    setView(next);
-    redraw();
-    onView?.({ scale: next.scale });
-    bump();
+    return next;
+  };
+
+  const previewView = (next) => {
+    viewRef.current = clampView(next);
+    requestRedraw();
+  };
+
+  // Дорисовать отложенный кадр сразу: перед новым штрихом или в конце жеста.
+  const commitView = () => {
+    cancelAnimationFrame(zoomAnimation.current);
+    zoomAnimation.current = 0;
+    if (frameRef.current) redraw();
+  };
+
+  const finishPan = (pan, clientX, clientY) => {
+    if (pan) previewView({ scale: pan.scale, tx: pan.tx + clientX - pan.sx, ty: pan.ty + clientY - pan.sy });
+    commitView();
+    panning.current = null;
   };
 
   const zoomAt = (factor, cx, cy) => {
@@ -268,10 +334,9 @@ const Whiteboard = forwardRef(function Whiteboard(
     const v = viewRef.current;
     const scale = clampScale(v.scale * factor);
     if (scale === v.scale) return;
-    const rect = canvas.getBoundingClientRect();
-    const px = cx ?? rect.width / 2;
-    const py = cy ?? rect.height / 2;
-    applyView({
+    const px = cx ?? canvas.clientWidth / 2;
+    const py = cy ?? canvas.clientHeight / 2;
+    previewView({
       scale,
       tx: px - (px - v.tx) * (scale / v.scale),
       ty: py - (py - v.ty) * (scale / v.scale),
@@ -285,8 +350,10 @@ const Whiteboard = forwardRef(function Whiteboard(
     const onWheel = (e) => {
       if (!active) return;
       e.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top);
+      if (zoomAnimation.current) cancelAnimationFrame(zoomAnimation.current);
+      zoomAnimation.current = 0;
+      const point = clientToBoard(e.clientX, e.clientY);
+      zoomAt(Math.exp(-e.deltaY * 0.0015), point.x, point.y);
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", onWheel);
@@ -333,18 +400,26 @@ const Whiteboard = forwardRef(function Whiteboard(
   }, [active]);
 
   const toWorld = (clientX, clientY) => {
-    const rect = canvasRef.current.getBoundingClientRect();
+    const point = clientToBoard(clientX, clientY);
     const v = viewRef.current;
-    return { x: (clientX - rect.left - v.tx) / v.scale, y: (clientY - rect.top - v.ty) / v.scale };
+    return { x: (point.x - v.tx) / v.scale, y: (point.y - v.ty) / v.scale };
   };
 
-  const paintStroke = (stroke) => {
-    const ctx = ctxRef.current;
+  const paintStroke = (stroke, ctx = ctxRef.current) => {
     const dpr = dprRef.current;
     const v = viewRef.current;
     ctx.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.tx, dpr * v.ty);
     drawStroke(ctx, stroke);
     ctx.globalCompositeOperation = "source-over";
+  };
+
+  // Живое письмо совпадает с итогом: после отрыва пера линия не смещается.
+  const paintLive = (stroke) => {
+    const { done, tail } = liveSegments(stroke.points, stroke.smoothing);
+    if (done) paintStroke({ ...stroke, points: done });
+    clearTail();
+    const ctx = tailRef.current?.getContext("2d");
+    if (tail && ctx) paintStroke({ ...stroke, points: tail }, ctx);
   };
 
   const animateView = (target) => {
@@ -355,12 +430,16 @@ const Whiteboard = forwardRef(function Whiteboard(
     const frame = (now) => {
       const t = Math.min(1, (now - started) / duration);
       const eased = 1 - (1 - t) ** 3;
-      applyView({
+      previewView({
         scale: from.scale + (target.scale - from.scale) * eased,
         tx: from.tx + (target.tx - from.tx) * eased,
         ty: from.ty + (target.ty - from.ty) * eased,
       });
       if (t < 1) zoomAnimation.current = requestAnimationFrame(frame);
+      else {
+        zoomAnimation.current = 0;
+        commitView();
+      }
     };
     zoomAnimation.current = requestAnimationFrame(frame);
   };
@@ -431,13 +510,14 @@ const Whiteboard = forwardRef(function Whiteboard(
 
   const beginPan = (e) => {
     e.preventDefault();
-    panning.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: viewRef.current.tx, ty: viewRef.current.ty };
+    const point = clientToBoard(e.clientX, e.clientY);
+    panning.current = { id: e.pointerId, sx: point.x, sy: point.y, tx: viewRef.current.tx, ty: viewRef.current.ty, scale: viewRef.current.scale };
   };
 
   const beginStroke = (e) => {
     const pt = toWorld(e.clientX, e.clientY);
     const b = snapshotBoundsRef.current;
-    const strokeWidth = Math.max(0.4, widthFor(e, eraser, strokeThickness));
+    const strokeWidth = Math.max(0.4, widthFor(e, eraser, strokeThickness, eraserThickness, readPressure));
     if (lockSnapshot && touchesBounds(pt, b, strokeWidth / 2)) return;
     e.preventDefault();
     onInk?.();
@@ -446,7 +526,7 @@ const Whiteboard = forwardRef(function Whiteboard(
       eraser,
       width: strokeWidth,
       smoothing: eraser ? 0 : penSmoothing,
-      points: [pt],
+      points: [{ ...pt, w: strokeWidth }],
       start: pt,
     };
     strokesRef.current.push(stroke);
@@ -461,18 +541,19 @@ const Whiteboard = forwardRef(function Whiteboard(
     const touches = [...pointers.current.values()].filter((p) => p.type === "touch");
     if (touches.length < 2) return;
     abortStroke();
-    panning.current = null;
+    if (panning.current) {
+      const panPointer = pointers.current.get(panning.current.id);
+      finishPan(panning.current, panPointer?.x ?? panning.current.sx, panPointer?.y ?? panning.current.sy);
+    }
     blockTouch.current = true;
     const [a, b] = touches;
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
     const v = viewRef.current;
     const cx = (a.x + b.x) / 2;
     const cy = (a.y + b.y) / 2;
     gesture.current = {
       dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
       view: { ...v },
-      world: { x: (cx - rect.left - v.tx) / v.scale, y: (cy - rect.top - v.ty) / v.scale },
+      world: { x: (cx - v.tx) / v.scale, y: (cy - v.ty) / v.scale },
     };
   };
 
@@ -482,21 +563,21 @@ const Whiteboard = forwardRef(function Whiteboard(
     const touches = [...pointers.current.values()].filter((p) => p.type === "touch");
     if (touches.length < 2) return;
     const [a, b] = touches;
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
     const cx = (a.x + b.x) / 2;
     const cy = (a.y + b.y) / 2;
     const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
     const scale = clampScale(g.view.scale * (dist / g.dist));
-    applyView({
+    previewView({
       scale,
-      tx: cx - rect.left - g.world.x * scale,
-      ty: cy - rect.top - g.world.y * scale,
+      tx: cx - g.world.x * scale,
+      ty: cy - g.world.y * scale,
     });
   };
 
   const down = (e) => {
-    pointers.current.set(e.pointerId, { type: e.pointerType, x: e.clientX, y: e.clientY });
+    commitView();
+    const point = clientToBoard(e.clientX, e.clientY);
+    pointers.current.set(e.pointerId, { type: e.pointerType, x: point.x, y: point.y });
     try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const touchCount = [...pointers.current.values()].filter((p) => p.type === "touch").length;
 
@@ -519,26 +600,45 @@ const Whiteboard = forwardRef(function Whiteboard(
   };
 
   const move = (e) => {
-    if (eraserCursorRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      eraserCursorRef.current.style.left = `${e.clientX - rect.left}px`;
-      eraserCursorRef.current.style.top = `${e.clientY - rect.top}px`;
-      eraserCursorRef.current.style.visibility = eraser ? "visible" : "hidden";
-    }
+    let boardPoint = null;
     if (pointers.current.has(e.pointerId)) {
       const p = pointers.current.get(e.pointerId);
-      p.x = e.clientX;
-      p.y = e.clientY;
+      boardPoint = clientToBoard(e.clientX, e.clientY);
+      p.x = boardPoint.x;
+      p.y = boardPoint.y;
+    }
+
+    const p = panning.current;
+    const movingPan = p && p.id === e.pointerId;
+
+    const wrapper = wrapRef.current;
+    const rect = wrapper.getBoundingClientRect();
+    const scaleX = wrapper.offsetWidth / rect.width || 1;
+    const scaleY = wrapper.offsetHeight / rect.height || 1;
+    if (penCursorRef.current) {
+      penCursorRef.current.style.left = `${e.clientX}px`;
+      penCursorRef.current.style.top = `${e.clientY}px`;
+      penCursorRef.current.style.width = `${strokeThickness * viewRef.current.scale / scaleX}px`;
+      penCursorRef.current.style.height = `${strokeThickness * viewRef.current.scale / scaleY}px`;
+      penCursorRef.current.style.visibility = !eraser && tool !== "hand" && !spaceRef.current ? "visible" : "hidden";
+    }
+    if (eraserCursorRef.current) {
+      eraserCursorRef.current.style.left = `${e.clientX}px`;
+      eraserCursorRef.current.style.top = `${e.clientY}px`;
+      eraserCursorRef.current.style.width = `${eraserThickness * viewRef.current.scale / scaleX}px`;
+      eraserCursorRef.current.style.height = `${eraserThickness * viewRef.current.scale / scaleY}px`;
+      eraserCursorRef.current.style.visibility = eraser ? "visible" : "hidden";
     }
 
     const d = drawing.current;
     if (d && d.id === e.pointerId) {
       e.preventDefault();
       const pt = toWorld(e.clientX, e.clientY);
+      const target = Math.max(0.4, widthFor(e, eraser, strokeThickness, eraserThickness, readPressure));
       if (e.shiftKey) {
-        const snapped = snapLine(d.stroke.start, pt);
+        const snapped = { ...snapLine(d.stroke.start, pt), w: d.stroke.width };
         d.stroke.points = [d.stroke.start, snapped];
-        redraw();
+        requestRedraw();
       } else {
         const pts = d.stroke.points;
         const last = pts[pts.length - 1];
@@ -552,23 +652,27 @@ const Whiteboard = forwardRef(function Whiteboard(
           return;
         }
         if (Math.hypot(pt.x - last.x, pt.y - last.y) < 0.4) return;
-        pts.push(pt);
-        paintStroke({ ...d.stroke, points: [last, pt] });
+        // Нажим сглаживаем, иначе ширина дрожит от шума пера.
+        const w = d.kind === "pen" ? last.w * 0.55 + target * 0.45 : target;
+        const point = { x: pt.x, y: pt.y, w };
+        pts.push(point);
+        d.stroke.width = Math.max(d.stroke.width, w);
+        paintLive(d.stroke);
       }
       return;
     }
 
-    const p = panning.current;
-    if (p && p.id === e.pointerId) {
+    if (movingPan) {
       e.preventDefault();
-      applyView({ scale: viewRef.current.scale, tx: p.tx + e.clientX - p.sx, ty: p.ty + e.clientY - p.sy });
+      const point = boardPoint || clientToBoard(e.clientX, e.clientY);
+      previewView({ scale: p.scale, tx: p.tx + point.x - p.sx, ty: p.ty + point.y - p.sy });
       return;
     }
-
     if (gesture.current) {
       e.preventDefault();
       moveGesture();
     }
+
   };
 
   const up = (e) => {
@@ -584,132 +688,16 @@ const Whiteboard = forwardRef(function Whiteboard(
       measureInkBounds();
       bump();
     }
-    if (panning.current?.id === e.pointerId) panning.current = null;
-    if (touchLeft < 2) gesture.current = null;
+    if (panning.current?.id === e.pointerId) {
+      const point = clientToBoard(e.clientX, e.clientY);
+      finishPan(panning.current, point.x, point.y);
+    }
+    if (touchLeft < 2 && gesture.current) {
+      gesture.current = null;
+      commitView();
+    }
     if (touchLeft === 0) blockTouch.current = false;
   };
-
-  const miniFromEvent = (e) => {
-    const m = miniMapRef.current;
-    const mini = miniRef.current;
-    const canvas = canvasRef.current;
-    if (!m || !mini || !canvas) return;
-    const rect = mini.getBoundingClientRect();
-    const wx = m.x0 + (e.clientX - rect.left - m.ox) / m.k;
-    const wy = m.y0 + (e.clientY - rect.top - m.oy) / m.k;
-    const mainRect = canvas.getBoundingClientRect();
-    const v = viewRef.current;
-    applyView({ scale: v.scale, tx: mainRect.width / 2 - wx * v.scale, ty: mainRect.height / 2 - wy * v.scale });
-  };
-
-  const miniDown = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    miniDrag.current = e.pointerId;
-    miniRef.current.setPointerCapture(e.pointerId);
-    miniFromEvent(e);
-  };
-  const miniMove = (e) => {
-    if (miniDrag.current !== e.pointerId) return;
-    e.preventDefault();
-    miniFromEvent(e);
-  };
-  const miniUp = (e) => {
-    if (miniDrag.current !== e.pointerId) return;
-    miniDrag.current = null;
-    try { miniRef.current.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-  };
-
-  const miniResizeDown = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    miniResize.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ...miniSize };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const miniResizeMove = (e) => {
-    const r = miniResize.current;
-    if (!r || r.id !== e.pointerId) return;
-    setMiniSize({ w: Math.max(120, Math.min(320, r.w - (e.clientX - r.x))), h: Math.max(84, Math.min(240, r.h - (e.clientY - r.y))) });
-  };
-  const miniResizeUp = (e) => {
-    if (miniResize.current?.id === e.pointerId) miniResize.current = null;
-  };
-
-  // Мини-карта: контент + текущий вьюпорт.
-  useEffect(() => {
-    if (!minimap) return;
-    const mini = miniRef.current;
-    const canvas = canvasRef.current;
-    if (!mini || !canvas) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = mini.clientWidth;
-    const h = mini.clientHeight;
-    mini.width = Math.max(1, Math.floor(w * dpr));
-    mini.height = Math.max(1, Math.floor(h * dpr));
-    const ctx = mini.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, w, h);
-
-    const v = viewRef.current;
-    const mainRect = canvas.getBoundingClientRect();
-    const vx0 = -v.tx / v.scale;
-    const vy0 = -v.ty / v.scale;
-    const vx1 = (mainRect.width - v.tx) / v.scale;
-    const vy1 = (mainRect.height - v.ty) / v.scale;
-
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const s of strokesRef.current) {
-      for (const p of s.points) {
-        if (p.x < x0) x0 = p.x;
-        if (p.y < y0) y0 = p.y;
-        if (p.x > x1) x1 = p.x;
-        if (p.y > y1) y1 = p.y;
-      }
-    }
-    if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = mainRect.width / v.scale; y1 = mainRect.height / v.scale; }
-    const minW = Math.max(1000, mainRect.width / v.scale);
-    const minH = Math.max(700, mainRect.height / v.scale);
-    if (x1 - x0 < minW) { const mid = (x0 + x1) / 2; x0 = mid - minW / 2; x1 = mid + minW / 2; }
-    if (y1 - y0 < minH) { const mid = (y0 + y1) / 2; y0 = mid - minH / 2; y1 = mid + minH / 2; }
-    const pad = 7;
-    const bw = Math.max(1, x1 - x0);
-    const bh = Math.max(1, y1 - y0);
-    const k = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
-    const ox = pad + (w - pad * 2 - bw * k) / 2;
-    const oy = pad + (h - pad * 2 - bh * k) / 2;
-    const X = (x) => ox + (x - x0) * k;
-    const Y = (y) => oy + (y - y0) * k;
-    miniMapRef.current = { x0, y0, k, ox, oy };
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (const s of strokesRef.current) {
-      if (!s.points.length) continue;
-      ctx.strokeStyle = s.eraser ? paper : s.color;
-      ctx.fillStyle = s.eraser ? paper : s.color;
-      const miniWidth = s.width * k;
-      ctx.lineWidth = Math.max(1, miniWidth);
-      if (s.points.length === 1) {
-        ctx.beginPath();
-        ctx.arc(X(s.points[0].x), Y(s.points[0].y), Math.max(1, miniWidth / 2), 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(X(s.points[0].x), Y(s.points[0].y));
-        for (let i = 1; i < s.points.length; i++) ctx.lineTo(X(s.points[i].x), Y(s.points[i].y));
-        ctx.stroke();
-      }
-    }
-
-    ctx.strokeStyle = MAP_MARK;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(X(vx0), Y(vy0), Math.max(2, (vx1 - vx0) * k), Math.max(2, (vy1 - vy0) * k));
-  }, [minimap, version, paper, color, miniSize]);
 
   useImperativeHandle(ref, () => ({
     clear,
@@ -719,25 +707,42 @@ const Whiteboard = forwardRef(function Whiteboard(
     zoomOut,
     resetZoom,
     isEmpty: () => strokesRef.current.length === 0,
+    getStrokes: () => strokesRef.current,
+    /** Восстановить сохранённое решение; история проверки начинается заново. */
+    setStrokes(next) {
+      strokesRef.current = (Array.isArray(next) ? next : []).filter((s) => s && Array.isArray(s.points) && s.points.length);
+      redoRef.current = [];
+      drawing.current = null;
+      panning.current = null;
+      gesture.current = null;
+      inkBoundsRef.current = null;
+      redraw();
+      measureInkBounds();
+      notifyHistory();
+      bump();
+    },
     /** Композит на фоне темы — иначе светлые штрихи на тёмной доске исчезнут в JPEG. */
     snapshot() {
       const strokes = strokesRef.current;
       const ink = visibleInkBounds(strokes, paper);
       if (!ink) return null;
-      const side = Math.max(ink.width, ink.height, 160);
-      const centerX = ink.x + ink.width / 2;
-      const centerY = ink.y + ink.height / 2;
-      const bounds = { x: centerX - side / 2, y: centerY - side / 2, side };
       const size = 1400;
+      const pad = 56;
+      const scale = (size - pad * 2) / Math.max(ink.width, ink.height, 1);
+      const padWorld = pad / scale;
+      const bounds = {
+        x: ink.x - padWorld,
+        y: ink.y - padWorld,
+        width: ink.width + padWorld * 2,
+        height: ink.height + padWorld * 2,
+      };
       const out = document.createElement("canvas");
-      out.width = size;
-      out.height = size;
+      out.width = Math.max(1, Math.round(bounds.width * scale));
+      out.height = Math.max(1, Math.round(bounds.height * scale));
       const ctx = out.getContext("2d");
       ctx.fillStyle = paper;
       ctx.fillRect(0, 0, size, size);
-      const pad = 56;
-      const scale = (size - pad * 2) / side;
-      snapshotBoundsRef.current = { ...bounds, size, pad, scale };
+      snapshotBoundsRef.current = { ...bounds, widthPx: out.width, heightPx: out.height, pad, scale };
       ctx.setTransform(scale, 0, 0, scale, (pad - bounds.x * scale), (pad - bounds.y * scale));
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -752,26 +757,194 @@ const Whiteboard = forwardRef(function Whiteboard(
     mapSnapshotBox(box) {
       const bounds = snapshotBoundsRef.current;
       if (!bounds || !box) return null;
-      // Model bbox is relative to exported square, including its 56px safety margin.
-      const worldX = bounds.x + (box.x * bounds.size - bounds.pad) / bounds.scale;
-      const worldY = bounds.y + (box.y * bounds.size - bounds.pad) / bounds.scale;
-      const worldWidth = box.width * bounds.size / bounds.scale;
-      const worldHeight = box.height * bounds.size / bounds.scale;
+      // Model bbox is relative to exported rectangle, including its safety margin.
+      const worldX = bounds.x + (box.x * bounds.widthPx - bounds.pad) / bounds.scale;
+      const worldY = bounds.y + (box.y * bounds.heightPx - bounds.pad) / bounds.scale;
+      const worldWidth = box.width * bounds.widthPx / bounds.scale;
+      const worldHeight = box.height * bounds.heightPx / bounds.scale;
       return { x: worldX, y: worldY, width: worldWidth, height: worldHeight };
     },
     snapshotRegion() {
       const b = snapshotBoundsRef.current;
-      return b ? { x: b.x, y: b.y, width: b.side, height: b.side } : null;
+      return b ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
     },
   }));
 
-  const cursor = tool === "hand" || spaceRef.current ? "grab" : eraser ? "cell" : "crosshair";
+  const cursor = tool === "hand" || spaceRef.current ? "grab" : "none";
+  const wrapperRect = wrapRef.current?.getBoundingClientRect();
+  const cursorScaleX = wrapRef.current && wrapperRect?.width
+    ? wrapRef.current.offsetWidth / wrapperRect.width
+    : 1;
+  const cursorScaleY = wrapRef.current && wrapperRect?.height
+    ? wrapRef.current.offsetHeight / wrapperRect.height
+    : 1;
+
+  // Подсветки ошибок живут на доске, окно Ященко открывается по нажатию на подсветку.
+  const renderError = () => {
+    if (!errorBoxes.length) return null;
+    const boardW = wrapRef.current?.clientWidth || window.innerWidth || 360;
+    const boardH = wrapRef.current?.clientHeight || window.innerHeight || 640;
+    const maxBubbleW = Math.min(420, boardW - 24);
+    const pad = 4;
+    const rects = errorBoxes.map((errorBox, index) => {
+      const key = `${index}:${errorBox.x}:${errorBox.y}:${errorBox.width}:${errorBox.height}:${errorBox.comment || ""}`;
+      const left = view.tx + errorBox.x * view.scale;
+      const top = view.ty + errorBox.y * view.scale;
+      const width = Math.max(1, errorBox.width * view.scale);
+      const height = Math.max(1, errorBox.height * view.scale);
+      // Отступ и минимум, чтобы крошечный bbox не выглядел точкой.
+      return {
+        errorBox,
+        key,
+        left: left - pad,
+        top: top - pad,
+        width: Math.max(12, width + pad * 2),
+        height: Math.max(12, height + pad * 2),
+      };
+    });
+    // Окно ставим сбоку от всей записи, чтобы не закрывать решение.
+    // Границы записи — с последнего снимка проверки; новый штрих обновит их при следующей проверке.
+    const ink = snapshotBoundsRef.current;
+    const inkLeft = ink ? view.tx + ink.x * view.scale : Math.min(...rects.map((r) => r.left));
+    const inkRight = ink ? view.tx + (ink.x + ink.width) * view.scale : Math.max(...rects.map((r) => r.left + r.width));
+    const inkBottom = ink ? view.ty + (ink.y + ink.height) * view.scale : Math.max(...rects.map((r) => r.top + r.height));
+    const gap = 12;
+    const minBubble = Math.min(240, maxBubbleW);
+    const side = boardW - inkRight - gap >= minBubble ? "right"
+      : inkLeft - gap >= minBubble ? "left"
+        : "below";
+    const active = rects.find((r) => r.key === activeError) || null;
+    const actionStyle = { padding: 0, border: 0, background: "none", color: "#555", fontFamily: "inherit", fontSize: 11, textDecoration: "underline", cursor: "pointer" };
+
+    let bubble = null;
+    if (active && active.errorBox.comment) {
+      const { errorBox, left, top, width } = active;
+      const mood = errorBox.severity === "high" ? "insane" : errorBox.severity === "low" ? "angry" : "mad";
+      const face = errorBox.face || `/images/yashchenko/yashchenko_${mood}.webp`;
+      const fallback = { insane: "🤯", angry: "😠", mad: "😡" }[mood];
+      const topClamped = Math.max(12, Math.min(top, boardH - 120));
+      const belowLeft = Math.max(12, Math.min(left + width / 2 - 18, boardW - Math.min(maxBubbleW, 240)));
+      const bubbleTop = side === "below" ? Math.min(inkBottom + gap, boardH - 120) : topClamped;
+      const bubblePos = side === "right"
+        ? { left: inkRight + gap, top: bubbleTop }
+        : side === "left"
+          ? { right: boardW - inkLeft + gap, top: bubbleTop }
+          : { left: belowLeft, top: bubbleTop };
+      const bubbleW = side === "below"
+        ? Math.min(maxBubbleW, boardW - belowLeft - 12)
+        : Math.min(maxBubbleW, side === "right" ? boardW - inkRight - gap - 12 : inkLeft - gap - 12);
+
+      bubble = (
+        <div style={{ position: "absolute", ...bubblePos, maxWidth: bubbleW, zIndex: 4, filter: "drop-shadow(0 8px 18px rgba(0,0,0,0.22))" }}>
+          <div style={{ position: "relative", maxHeight: Math.max(140, boardH - bubbleTop - 16), overflowY: "auto", padding: "10px 12px", borderRadius: 14, background: "#fff", border: "1px solid rgba(0,0,0,0.12)", color: "#111", fontFamily: "inherit" }}>
+            <button
+              type="button"
+              onClick={() => setActiveError("")}
+              aria-label="Закрыть комментарий"
+              style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24, display: "grid", placeItems: "center", padding: 0, border: 0, borderRadius: 999, background: "none", color: "#666", cursor: "pointer" }}
+            >
+              <X size={14} />
+            </button>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <div style={{ position: "relative", width: 54, height: 54, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 10, overflow: "hidden", background: "#eee", fontSize: 30 }}>
+                <img
+                  src={face}
+                  alt="Ященко"
+                  onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling.style.display = "grid"; }}
+                  style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+                />
+                <span aria-hidden="true" style={{ display: "none", width: "100%", height: "100%", placeItems: "center" }}>{fallback}</span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0, paddingRight: 26 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#888" }}>ЯЩЕНКО</div>
+                <MathText
+                  text={errorBox.comment}
+                  color="#111"
+                  style={{ marginTop: 2, fontSize: 13, lineHeight: 1.4, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                />
+              </div>
+            </div>
+            {showExplain && errorBox.explain ? (
+              <MathText text={errorBox.explain} color="#111" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.45, overflowWrap: "anywhere" }} />
+            ) : null}
+            <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
+              {errorBox.explain ? (
+                <button type="button" onClick={() => setShowExplain((v) => !v)} style={actionStyle}>
+                  {showExplain ? "Скрыть" : "Объяснить"}
+                </button>
+              ) : null}
+              {onErrorDismiss ? (
+                <button type="button" onClick={onErrorDismiss} style={actionStyle}>Это не ошибка</button>
+              ) : null}
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              width: 12,
+              height: 12,
+              background: "#fff",
+              transform: "rotate(45deg)",
+              ...(side === "right"
+                ? { left: -6, top: 14, borderLeft: "1px solid rgba(0,0,0,0.12)", borderBottom: "1px solid rgba(0,0,0,0.12)" }
+                : side === "left"
+                  ? { right: -6, top: 14, borderRight: "1px solid rgba(0,0,0,0.12)", borderTop: "1px solid rgba(0,0,0,0.12)" }
+                  : { top: -6, left: 14, borderLeft: "1px solid rgba(0,0,0,0.12)", borderTop: "1px solid rgba(0,0,0,0.12)" }),
+            }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <>
+        {rects.map(({ errorBox, key, left, top, width, height }, index) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => { setActiveError(key); setShowExplain(false); }}
+            aria-label={`Показать ошибку ${index + 1}`}
+            aria-pressed={activeError === key}
+            style={{
+              position: "absolute",
+              left,
+              top,
+              width,
+              height,
+              zIndex: 3,
+              padding: 0,
+              border: 0,
+              borderRadius: 6,
+              background: errorBox.severity === "high"
+                ? "rgba(255, 74, 74, 0.30)"
+                : errorBox.severity === "low"
+                  ? "rgba(255, 225, 40, 0.34)"
+                  : "rgba(255, 157, 36, 0.32)",
+              boxShadow: activeError === key ? "0 0 0 2px rgba(0,0,0,0.5)" : "none",
+              cursor: "pointer",
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{ position: "absolute", right: -6, top: -6, minWidth: 16, height: 16, padding: "0 3px", borderRadius: 999, background: "#d33", color: "#fff", font: "700 10px/16px system-ui", textAlign: "center", pointerEvents: "none" }}
+            >
+              {index + 1}
+            </span>
+          </button>
+        ))}
+        {bubble}
+      </>
+    );
+  };
 
   return (
+    <>
     <div
       ref={wrapRef}
       style={{ position: "relative", width: "100%", height: "100%", background: paper, overflow: "hidden" }}
     >
+      <div style={{ position: "absolute", inset: 0 }}>
       <div
         aria-hidden
         style={{
@@ -785,25 +958,7 @@ const Whiteboard = forwardRef(function Whiteboard(
           backgroundPosition: `${view.tx}px ${view.ty}px`,
         }}
       />
-      {errorBox && (
-        <div
-          aria-label="Выделенная ошибка"
-          style={{
-            position: "absolute",
-            left: view.tx + errorBox.x * view.scale,
-            top: view.ty + errorBox.y * view.scale,
-            width: errorBox.width * view.scale,
-            height: errorBox.height * view.scale,
-            borderRadius: 6,
-            background: errorBox.severity === "high"
-              ? "rgba(255, 74, 74, 0.30)"
-              : errorBox.severity === "low"
-                ? "rgba(255, 225, 40, 0.34)"
-                : "rgba(255, 157, 36, 0.32)",
-            pointerEvents: "none",
-          }}
-        />
-      )}
+      {renderError()}
       <canvas
         ref={canvasRef}
         onPointerDown={down}
@@ -811,49 +966,31 @@ const Whiteboard = forwardRef(function Whiteboard(
         onPointerUp={up}
         onPointerCancel={up}
         onLostPointerCapture={up}
-        onPointerLeave={(e) => { up(e); if (eraserCursorRef.current) eraserCursorRef.current.style.visibility = "hidden"; }}
+        onPointerLeave={(e) => { up(e); if (penCursorRef.current) penCursorRef.current.style.visibility = "hidden"; if (eraserCursorRef.current) eraserCursorRef.current.style.visibility = "hidden"; }}
         onAuxClick={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
-        style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", touchAction: "none", cursor }}
+        style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", touchAction: "none", cursor, opacity: loading ? 0 : 1, transition: "opacity 320ms ease" }}
       />
-      {lockSnapshot && snapshotBoundsRef.current && <div className="whiteboard-checking-aabb" aria-label="Проверяемая область защищена от изменений" style={{ position: "absolute", left: view.tx + snapshotBoundsRef.current.x * view.scale, top: view.ty + snapshotBoundsRef.current.y * view.scale, width: snapshotBoundsRef.current.side * view.scale, height: snapshotBoundsRef.current.side * view.scale, boxSizing: "border-box", border: "2px dashed rgba(255, 190, 40, 0.9)", background: "rgba(255, 190, 40, 0.06)", pointerEvents: "none", zIndex: 1 }} />}
-      <div
-        ref={eraserCursorRef}
-        aria-hidden="true"
-        style={{ position: "absolute", left: 0, top: 0, width: strokeThickness * ERASER_RATIO * view.scale, height: strokeThickness * ERASER_RATIO * view.scale, transform: "translate(-50%, -50%)", border: "1px solid rgba(160,160,160,0.8)", borderRadius: "50%", background: "rgba(180,180,180,0.22)", boxShadow: "0 0 0 1px rgba(0,0,0,0.35)", pointerEvents: "none", visibility: "hidden", zIndex: 2 }}
-      />
-      <div aria-hidden={!minimap} style={{ position: "absolute", right: 10, bottom: 10, width: miniSize.w, height: miniSize.h, opacity: minimap ? 1 : 0, transform: minimap ? "scale(1)" : "scale(0.94)", transformOrigin: "100% 100%", transition: "opacity 200ms ease, transform 200ms ease", pointerEvents: minimap ? "auto" : "none", zIndex: 2 }}>
-        <canvas
-          ref={miniRef}
-          onPointerDown={miniDown}
-          onPointerMove={miniMove}
-          onPointerUp={miniUp}
-          onPointerCancel={miniUp}
-          onLostPointerCapture={miniUp}
-          aria-label="Мини-карта"
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            borderRadius: 12,
-            border: "1px solid rgba(136,136,136,0.5)",
-            background: paper,
-            boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
-            cursor: "crosshair",
-            touchAction: "none",
-          }}
-        />
-        <div
-          onPointerDown={miniResizeDown}
-          onPointerMove={miniResizeMove}
-          onPointerUp={miniResizeUp}
-          onPointerCancel={miniResizeUp}
-          aria-label="Изменить размер миникарты"
-          style={{ position: "absolute", left: 0, top: 0, width: 24, height: 24, display: "grid", placeItems: "center", color: "#888888", cursor: "nwse-resize", touchAction: "none", zIndex: 3 }}
-        ><MoveDiagonal2 size={17} /></div>
+      <canvas ref={tailRef} aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />
+      {lockSnapshot && snapshotBoundsRef.current && <div className="whiteboard-checking-aabb" aria-label="Проверяемая область защищена от изменений" style={{ position: "absolute", left: view.tx + snapshotBoundsRef.current.x * view.scale, top: view.ty + snapshotBoundsRef.current.y * view.scale, width: snapshotBoundsRef.current.width * view.scale, height: snapshotBoundsRef.current.height * view.scale, boxSizing: "border-box", border: "2px dashed rgba(255, 190, 40, 0.9)", background: "rgba(255, 190, 40, 0.06)", pointerEvents: "none", zIndex: 1 }} />}
       </div>
     </div>
+    {createPortal(
+      <>
+        <div
+          ref={penCursorRef}
+          aria-hidden="true"
+          style={{ position: "fixed", left: 0, top: 0, width: strokeThickness * view.scale / cursorScaleX, height: strokeThickness * view.scale / cursorScaleY, boxSizing: "border-box", transform: "translate(-50%, -50%)", border: "1px solid rgba(0,0,0,0.9)", borderRadius: "50%", background: "rgba(255,255,255,0.72)", boxShadow: "0 0 0 1px rgba(255,255,255,0.7)", pointerEvents: "none", visibility: "hidden", zIndex: 10000 }}
+        />
+        <div
+          ref={eraserCursorRef}
+          aria-hidden="true"
+          style={{ position: "fixed", left: 0, top: 0, width: eraserThickness * view.scale / cursorScaleX, height: eraserThickness * view.scale / cursorScaleY, transform: "translate(-50%, -50%)", border: "1px solid rgba(160,160,160,0.8)", borderRadius: "50%", background: "rgba(180,180,180,0.22)", boxShadow: "0 0 0 1px rgba(0,0,0,0.35)", pointerEvents: "none", visibility: "hidden", zIndex: 10000 }}
+        />
+      </>,
+      document.body
+    )}
+    </>
   );
 });
 

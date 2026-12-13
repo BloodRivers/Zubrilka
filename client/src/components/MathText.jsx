@@ -48,7 +48,7 @@ export function splitMath(text) {
   return nodes;
 }
 
-export default function MathText({ text, style, as: Tag = "div" }) {
+export default function MathText({ text, style, color, as: Tag = "div" }) {
   const { t } = useTheme();
   const nodes = useMemo(() => splitMath(text), [text]);
   return (
@@ -64,7 +64,7 @@ export default function MathText({ text, style, as: Tag = "div" }) {
             }}
             style={{
               ...(n.type === "block" ? { display: "block", margin: "10px 0", overflowX: "auto" } : {}),
-              color: t.text,
+              color: color || t.text,
             }}
           />
         )

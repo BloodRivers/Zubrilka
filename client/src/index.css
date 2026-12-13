@@ -19,6 +19,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+@media (pointer: coarse) {
+  .math-board-toolbar { gap: 4px !important; row-gap: 6px !important; }
+  .math-board-toolbar button { min-width: 44px !important; min-height: 44px !important; }
+  .math-board-toolbar button svg { width: 20px !important; height: 20px !important; }
+  .math-board-toolbar button.press { padding: 10px 16px !important; }
+  .math-board-toolbar button span { width: 19px !important; height: 19px !important; }
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -94,9 +102,40 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .wheel { -webkit-overflow-scrolling: touch; }
 .wheel::-webkit-scrollbar { display: none; }
 
+@media (pointer: fine) and (hover: hover) {
+  .formula-list-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--formula-scrollbar-thumb) transparent;
+    scrollbar-gutter: stable;
+  }
+  .formula-list-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+  .formula-list-scroll::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
+  .formula-list-scroll::-webkit-scrollbar-thumb {
+    background: var(--formula-scrollbar-thumb);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  .formula-list-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--formula-scrollbar-hover);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes screenInRight {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes screenInLeft {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes toastIn {

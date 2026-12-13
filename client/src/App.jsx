@@ -13,7 +13,7 @@ import TopBar from "./components/TopBar";
 import ScreenTransition from "./components/ScreenTransition";
 import BottomNav from "./components/BottomNav";
 import Modal from "./components/Modal";
-import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive } from "./nav";
+import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive, runScreenBack } from "./nav";
 import { getApiKey, setApiKey, syncAiUsage } from "./api/ai";
 import { syncPushTokenIfGranted } from "./api/push";
 import UpdateBanner from "./components/UpdateBanner";
@@ -435,6 +435,7 @@ function Shell() {
       snapBack();
       if (Math.min((x - cur.startX) / cur.width, 1) < 0.42) return;
       if (!(await leaveQuizRef.current())) return;
+      if (runScreenBack()) return;
       const loc = locRef.current;
       const dest = backOf(loc.pathname, loc.state);
       if (dest) navigate(dest, { replace: true });
@@ -787,6 +788,7 @@ function Shell() {
                 /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/use\/|\/poem-teacher|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)
                   ? async () => {
                       if (!(await confirmLeaveQuiz())) return;
+                      if (runScreenBack()) return;
                       const dest = backOf(location.pathname, location.state);
                       if (dest) navigate(dest, { replace: true });
                       else navigate(-1);

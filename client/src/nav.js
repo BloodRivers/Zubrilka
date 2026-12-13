@@ -99,12 +99,21 @@ export function backOf(pathname, state) {
 }
 
 const titleListeners = new Set();
-let screenTitle = null;
 export function setScreenTitle(t) {
-  screenTitle = t;
   for (const fn of titleListeners) fn(t);
 }
 export function onScreenTitle(fn) {
   titleListeners.add(fn);
   return () => titleListeners.delete(fn);
+}
+
+// Экраны с внутренней навигацией могут перехватить кнопку «назад» в шапке.
+let screenBack = null;
+export function setScreenBack(fn) {
+  screenBack = fn || null;
+}
+export function runScreenBack() {
+  if (!screenBack) return false;
+  screenBack();
+  return true;
 }

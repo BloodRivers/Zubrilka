@@ -41,7 +41,6 @@ export default function UseTextbook({ subjectId, onLinks }) {
         type="button"
         aria-expanded={open}
         onClick={() => {
-          sfx.tap();
           setSettled(false);
           if (open) { setPages(""); setBookId(""); }
           setOpen(!open);

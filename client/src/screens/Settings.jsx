@@ -14,10 +14,11 @@ import Segmented from "../components/Segmented";
 import { GhostInline } from "../components/Ghost";
 import { checkForAppUpdate } from "../swUpdate";
 import { useAlert } from "../components/Alert";
+import { getMathBoardAutosaveMode, MATH_BOARD_AUTOSAVE_OPTIONS, setMathBoardAutosaveMode } from "../mathBoardAutosave";
 
 const NOTE_STYLE_OPTS = [
-  { v: "accordion", label: "Аккордеон" },
   { v: "headings", label: "Заголовки" },
+  { v: "accordion", label: "Аккордеон" },
 ];
 
 async function persistKey(key) {
@@ -107,6 +108,7 @@ export default function Settings({ isGuest }) {
     typeof Notification !== "undefined" && Notification.permission === "granted"
   );
   const [sfxOn, setSfxOn] = useState(isSfxEnabled());
+  const [boardAutosaveMode, setBoardAutosaveMode] = useState(getMathBoardAutosaveMode);
 
   useEffect(() => {
     setSfxOn(isSfxEnabled());
@@ -207,7 +209,7 @@ export default function Settings({ isGuest }) {
 
       <button
         type="button"
-        onClick={() => { const next = !sfxOn; setSfxEnabled(next); if (next) sfx.tap(); }}
+        onClick={() => { const next = !sfxOn; if (!next) sfx.tap(); setSfxEnabled(next); if (next) sfx.tap(); }}
         style={{
           width: "100%",
           ...row(t),
@@ -219,7 +221,7 @@ export default function Settings({ isGuest }) {
         }}
       >
         <span style={{ color: t.text, fontSize: 15 }}>Звуки интерфейса</span>
-        <Switch on={sfxOn} />
+        <Switch on={sfxOn} silent />
       </button>
 
       <button
@@ -261,6 +263,20 @@ export default function Settings({ isGuest }) {
             : "Весь конспект подряд: заголовки, текст, таблицы и формулы без свёртки."}
         </span>
       </div>
+
+      <div style={sectionTitle(t, { marginTop: 24 })}>Доска</div>
+      <Dropdown
+        t={t}
+        theme={theme}
+        options={MATH_BOARD_AUTOSAVE_OPTIONS}
+        value={boardAutosaveMode}
+        onChange={(value) => {
+          setBoardAutosaveMode(value);
+          setMathBoardAutosaveMode(value);
+        }}
+        title="Автосохранение"
+        rowStyle={row(t)}
+      />
 
       <div style={sectionTitle(t, { marginTop: 24 })}>Модель ИИ</div>
 

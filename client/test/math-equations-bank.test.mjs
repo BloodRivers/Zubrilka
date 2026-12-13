@@ -41,12 +41,14 @@ function dollarChunks(src) {
 }
 
 const items = MATH_EQUATION_BANK;
+const TYPES = ["Показательное", "Логарифмическое", "Тригонометрическое", "Рациональное", "Иррациональное", "Смешанное"];
 assert.ok(items.length >= 10, `в банке слишком мало уравнений: ${items.length}`);
 assert.equal(new Set(items.map((x) => x.id)).size, items.length, "id уравнений повторяются");
 
 for (const item of items) {
   const tag = `№${item.id}`;
   assert.ok(Number.isInteger(item.id), `${tag}: id не число`);
+  assert.ok(TYPES.includes(item.type), `${tag}: неизвестный тип уравнения «${item.type || ""}»`);
   assert.ok(item.equation && item.equation.trim(), `${tag}: пустое equation`);
   assert.ok(item.reference && item.reference.trim(), `${tag}: пустой reference`);
   assert.ok(item.explanation && item.explanation.trim(), `${tag}: пустой explanation`);

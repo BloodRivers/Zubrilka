@@ -5,7 +5,10 @@ import {
   AlertTriangle,
   Camera,
   Check,
+  CheckCircle2,
+  ChevronRight,
   Circle,
+  CircleHelp,
   Eraser,
   Eye,
   EyeOff,
@@ -13,13 +16,12 @@ import {
   GripHorizontal,
   GripVertical,
   Hand,
-  Map,
+  LoaderCircle,
   MoveDiagonal2,
   PenLine,
   Redo2,
   RefreshCw,
   SlidersHorizontal,
-  Smile,
   Trash2,
   Undo2,
   X,
@@ -27,6 +29,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
+import { EASE, DURATION } from "../theme/theme";
 import BackToTop from "../components/BackToTop";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
@@ -37,15 +40,217 @@ import MarkdownText from "../components/MarkdownText";
 import Modal from "../components/Modal";
 import { useAlert } from "../components/Alert";
 import Switch from "../components/Switch";
-import Whiteboard from "../components/Whiteboard";
-import { setQuizActive } from "../nav";
+import { sfx } from "../sfx";
+import Whiteboard, { ERASER_RATIO } from "../components/Whiteboard";
+import { setScreenBack, setScreenTitle } from "../nav";
 import { MATH_EQUATIONS_THEORY } from "../data/math-equations";
 import { MATH_EQUATION_BANK } from "../data/math-equations-bank";
 import { checkEquationSolution, shouldShowHint } from "../api/mathCheck";
+import { getMathSolvedCloud, saveMathCheckReport, saveMathSolvedCloud } from "../api/firestore";
 import { aiRemainingToday, getApiKey, onApiKeyChange } from "../api/ai";
 import { downscaleImageFile, scaledImageDataUrl } from "../api/files";
+import { fuzzyScore } from "../fuzzy";
+import { auth } from "../firebase";
+import { getMathBoard, listMathBoardAttempts, loadMathSolved, saveMathBoard, saveMathSolved } from "../mathBoardStore";
+import { getMathBoardAutosaveMode } from "../mathBoardAutosave";
 
 const BANK = MATH_EQUATION_BANK.filter((x) => x.equation && x.equation.trim());
+const equationBoardId = (itemId) => `equation:${itemId}`;
+const BOARD_FORMULA_SECTIONS = [
+  {
+    title: "Тригонометрия",
+    formulas: [
+      String.raw`\sin^2 x+\cos^2 x=1`,
+      String.raw`\operatorname{tg} x=\frac{\sin x}{\cos x},\quad \operatorname{ctg} x=\frac{\cos x}{\sin x}=\frac{1}{\operatorname{tg} x}`,
+      String.raw`1+\operatorname{tg}^2 x=\frac{1}{\cos^2 x},\quad 1+\operatorname{ctg}^2 x=\frac{1}{\sin^2 x}`,
+      String.raw`\sin(\alpha\pm\beta)=\sin\alpha\cos\beta\pm\cos\alpha\sin\beta`,
+      String.raw`\cos(\alpha\pm\beta)=\cos\alpha\cos\beta\mp\sin\alpha\sin\beta`,
+      String.raw`\operatorname{tg}(\alpha\pm\beta)=\frac{\operatorname{tg}\alpha\pm\operatorname{tg}\beta}{1\mp\operatorname{tg}\alpha\operatorname{tg}\beta}`,
+      String.raw`\sin 2x=2\sin x\cos x`,
+      String.raw`\cos 2x=\cos^2x-\sin^2x=1-2\sin^2x=2\cos^2x-1`,
+      String.raw`\operatorname{tg} 2x=\frac{2\operatorname{tg} x}{1-\operatorname{tg}^2x}`,
+      String.raw`\sin^2\frac{x}{2}=\frac{1-\cos x}{2},\quad \cos^2\frac{x}{2}=\frac{1+\cos x}{2}`,
+      String.raw`\sin x=\sin\alpha\Rightarrow x=\alpha+2\pi k\ \text{или}\ x=\pi-\alpha+2\pi k`,
+      String.raw`\cos x=\cos\alpha\Rightarrow x=\pm\alpha+2\pi k`,
+      String.raw`\operatorname{tg} x=\operatorname{tg}\alpha\Rightarrow x=\alpha+\pi k,\quad k\in\mathbb Z`,
+      String.raw`\sin\alpha\sin\beta=\frac{\cos(\alpha-\beta)-\cos(\alpha+\beta)}{2}`,
+      String.raw`\cos\alpha\cos\beta=\frac{\cos(\alpha-\beta)+\cos(\alpha+\beta)}{2}`,
+      String.raw`\sin\alpha\cos\beta=\frac{\sin(\alpha+\beta)+\sin(\alpha-\beta)}{2}`,
+      String.raw`\sin\alpha+\sin\beta=2\sin\frac{\alpha+\beta}{2}\cos\frac{\alpha-\beta}{2}`,
+      String.raw`\sin\alpha-\sin\beta=2\cos\frac{\alpha+\beta}{2}\sin\frac{\alpha-\beta}{2}`,
+      String.raw`\cos\alpha+\cos\beta=2\cos\frac{\alpha+\beta}{2}\cos\frac{\alpha-\beta}{2}`,
+      String.raw`\cos\alpha-\cos\beta=-2\sin\frac{\alpha+\beta}{2}\sin\frac{\alpha-\beta}{2}`,
+    ],
+    formulaNames: [
+      "Основное тригонометрическое тождество",
+      "Тангенс и котангенс через синус и косинус",
+      "Тождества для тангенса и котангенса",
+      "Синус суммы и разности углов",
+      "Косинус суммы и разности углов",
+      "Тангенс суммы и разности углов",
+      "Синус двойного угла",
+      "Косинус двойного угла",
+      "Тангенс двойного угла",
+      "Формулы половинного угла",
+      "Решение уравнения: синус x равен синусу α",
+      "Решение уравнения: косинус x равен косинусу α",
+      "Решение уравнения: тангенс x равен тангенсу α",
+      "Произведение синусов в разность косинусов",
+      "Произведение косинусов в сумму косинусов",
+      "Произведение синуса и косинуса в сумму синусов",
+      "Сумма синусов в произведение",
+      "Разность синусов в произведение",
+      "Сумма косинусов в произведение",
+      "Разность косинусов в произведение",
+    ],
+  },
+  {
+    title: "Частные случаи (тригонометрия)",
+    formulas: [],
+    table: {
+      headers: ["Уравнение", "Решение"],
+      rowNames: ["Нули синуса", "Нули косинуса", "Нули тангенса", "Нули котангенса"],
+      rows: [
+        ["\\sin x=0", "x=\\pi k"],
+        ["\\cos x=0", "x=\\frac{\\pi}{2}+\\pi k"],
+        ["\\operatorname{tg} x=0", "x=\\pi k"],
+        ["\\operatorname{ctg} x=0", "x=\\frac{\\pi}{2}+\\pi k"],
+      ],
+    },
+  },
+  {
+    title: "Формулы приведения",
+    formulas: [],
+    table: {
+      headers: ["x", "\\sin x", "\\cos x", "\\operatorname{tg} x", "\\operatorname{ctg} x"],
+      rowNames: [
+        "Приведение к углу π/2 − α",
+        "Приведение к углу π/2 + α",
+        "Приведение к углу π − α",
+        "Приведение к углу π + α",
+        "Приведение к углу 3π/2 − α",
+        "Приведение к углу 3π/2 + α",
+        "Приведение к углу 2π − α",
+        "Приведение к углу 2π + α",
+      ],
+      rows: [
+        ["\\frac{\\pi}{2}-\\alpha", "\\cos\\alpha", "\\sin\\alpha", "\\operatorname{ctg}\\alpha", "\\operatorname{tg}\\alpha"],
+        ["\\frac{\\pi}{2}+\\alpha", "\\cos\\alpha", "-\\sin\\alpha", "-\\operatorname{ctg}\\alpha", "-\\operatorname{tg}\\alpha"],
+        ["\\pi-\\alpha", "\\sin\\alpha", "-\\cos\\alpha", "-\\operatorname{tg}\\alpha", "-\\operatorname{ctg}\\alpha"],
+        ["\\pi+\\alpha", "-\\sin\\alpha", "-\\cos\\alpha", "\\operatorname{tg}\\alpha", "\\operatorname{ctg}\\alpha"],
+        ["\\frac{3\\pi}{2}-\\alpha", "-\\cos\\alpha", "-\\sin\\alpha", "\\operatorname{ctg}\\alpha", "\\operatorname{tg}\\alpha"],
+        ["\\frac{3\\pi}{2}+\\alpha", "-\\cos\\alpha", "\\sin\\alpha", "-\\operatorname{ctg}\\alpha", "-\\operatorname{tg}\\alpha"],
+        ["2\\pi-\\alpha", "-\\sin\\alpha", "\\cos\\alpha", "-\\operatorname{tg}\\alpha", "-\\operatorname{ctg}\\alpha"],
+        ["2\\pi+\\alpha", "\\sin\\alpha", "\\cos\\alpha", "\\operatorname{tg}\\alpha", "\\operatorname{ctg}\\alpha"],
+      ],
+    },
+  },
+  {
+    title: "Таблица значений",
+    formulas: [],
+    table: {
+      headers: ["x", "0", "\\frac{\\pi}{6}", "\\frac{\\pi}{4}", "\\frac{\\pi}{3}", "\\frac{\\pi}{2}"],
+      rowNames: ["Значения синуса", "Значения косинуса", "Значения тангенса"],
+      rows: [
+        ["\\sin x", "0", "\\frac12", "\\frac{\\sqrt2}{2}", "\\frac{\\sqrt3}{2}", "1"],
+        ["\\cos x", "1", "\\frac{\\sqrt3}{2}", "\\frac{\\sqrt2}{2}", "\\frac12", "0"],
+        ["\\operatorname{tg} x", "0", "\\frac{\\sqrt3}{3}", "1", "\\sqrt3", String.raw`\text{не опр.}`],
+      ],
+    },
+  },
+  {
+    title: "Степени и корни",
+    formulas: [
+      String.raw`a^m a^n=a^{m+n},\quad \frac{a^m}{a^n}=a^{m-n}\ (a\ne0),\quad (a^m)^n=a^{mn}`,
+      String.raw`(ab)^n=a^n b^n,\quad \left(\frac{a}{b}\right)^n=\frac{a^n}{b^n}\ (b\ne0)`,
+      String.raw`a^0=1\ (a\ne0),\quad a^{-n}=\frac{1}{a^n},\quad a^{\frac{m}{n}}=\sqrt[n]{a^m}`,
+      String.raw`\sqrt{a^2}=|a|,\quad \sqrt{ab}=\sqrt a\sqrt b\ (a,b\ge0),\quad \sqrt{\frac{a}{b}}=\frac{\sqrt a}{\sqrt b}\ (a\ge0,b>0)`,
+      String.raw`a^x=a^y\ (a>0,\ a\ne1)\Rightarrow x=y`,
+    ],
+    formulaNames: [
+      "Умножение и деление степеней с одинаковым основанием",
+      "Степень произведения и частного",
+      "Нулевая и отрицательная степень, дробный показатель",
+      "Свойства квадратного корня",
+      "Равенство степеней с одинаковым основанием",
+    ],
+  },
+  {
+    title: "Логарифмы",
+    formulas: [
+      String.raw`\log_a b=c\iff a^c=b,\quad a>0,\ a\ne1,\ b>0`,
+      String.raw`\log_a(xy)=\log_a x+\log_a y,\quad x,y>0`,
+      String.raw`\log_a\frac{x}{y}=\log_a x-\log_a y,\quad x,y>0`,
+      String.raw`\log_a(x^r)=r\log_a x,\quad x>0`,
+      String.raw`\log_a b=\frac{\log_c b}{\log_c a}=\frac{1}{\log_b a}`,
+      String.raw`\log_a a^x=x,\quad a^{\log_a x}=x\ (x>0)`,
+      String.raw`\log_a x=\log_a y\Rightarrow x=y\quad (x,y>0)`,
+    ],
+    formulaNames: [
+      "Определение логарифма",
+      "Логарифм произведения",
+      "Логарифм частного",
+      "Логарифм степени",
+      "Переход к новому основанию логарифма",
+      "Логарифм и показательная функция",
+      "Равенство логарифмов",
+    ],
+  },
+  {
+    title: "Квадратные уравнения и дроби",
+    formulas: [
+      String.raw`ax^2+bx+c=0\Rightarrow D=b^2-4ac,\quad x_{1,2}=\frac{-b\pm\sqrt D}{2a}`,
+      String.raw`x_1+x_2=-\frac ba,\quad x_1x_2=\frac ca\quad (ax^2+bx+c=0)`,
+      String.raw`\frac{A(x)}{B(x)}=0\iff A(x)=0\ \text{и}\ B(x)\ne0`,
+      String.raw`\frac{A}{B}=\frac{C}{D}\Rightarrow AD=BC\quad (B\ne0,D\ne0)`,
+      String.raw`\sqrt{F(x)}=G(x)\Rightarrow G(x)\ge0\ \text{и}\ F(x)=G^2(x)`,
+      String.raw`\sqrt{F(x)}\ \text{определён}\iff F(x)\ge0`,
+    ],
+    formulaNames: [
+      "Формула корней квадратного уравнения через дискриминант",
+      "Теорема Виета: сумма и произведение корней",
+      "Когда дробь равна нулю",
+      "Перемножение дробей крест-накрест",
+      "Решение уравнения с квадратным корнем",
+      "Область определения квадратного корня",
+    ],
+  },
+];
+const BOARD_FORMULA_SEARCH_TERMS = [
+  [String.raw`\sin^2 x+\cos^2 x`, "основное тригонометрическое тождество синус косинус"],
+  [String.raw`\sin 2x`, "двойной угол синус"],
+  [String.raw`\cos 2x`, "двойной угол косинус"],
+  [String.raw`\frac{x}{2}`, "половинный угол половина"],
+  [String.raw`\sin\alpha+\sin\beta`, "сумма синусов"],
+  [String.raw`\sin\alpha-\sin\beta`, "разность синусов"],
+  [String.raw`\cos\alpha+\cos\beta`, "сумма косинусов"],
+  [String.raw`\cos\alpha-\cos\beta`, "разность косинусов"],
+  [String.raw`\log_a(xy)`, "сумма логарифмов произведение"],
+  [String.raw`\log_a\frac{x}{y}`, "разность логарифмов частное"],
+  [String.raw`\log_a b=\frac`, "переход к новому основанию замена основания"],
+  [String.raw`D=b^2`, "дискриминант"],
+  [String.raw`x_1+x_2`, "теорема виета сумма произведение корней"],
+  [String.raw`\sqrt{F(x)}=G(x)`, "уравнение с корнем иррациональное"],
+  [String.raw`\frac{A(x)}{B(x)}=0`, "дробь рациональное уравнение знаменатель"],
+];
+// Build searchable text once. Re-scanning long explanations on every keystroke
+// makes the variant picker slower as the bank grows.
+const BANK_SEARCH_INDEX = BANK.map((variant) => ({
+  variant,
+  text: `${variant.id} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""} ${variant.reference || ""}`
+    .toLowerCase()
+    .replace(/\\(?:sin|cos|tan|cot|log|ln|sqrt|pi|frac|cdot|times|neq|leq|geq|in|mathbb|left|right)\b/g, (command) => command.slice(1))
+    .replace(/[{}\\^_$=()[\],.;:+*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim(),
+  fuzzyText: `${variant.id} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""}`
+    .toLowerCase()
+    .replace(/\\/g, " ")
+    .replace(/[{}^_$=()[\],.;:+*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim(),
+}));
+const BANK_TYPES = [...new Set(BANK.map((x) => x.type).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
 const INKS_DARK = [
   { c: "#FAFAFA", label: "Белый" },
   { c: "#7FB0FF", label: "Голубой" },
@@ -70,6 +275,8 @@ const AUTO_MIN_QUOTA = 3;
 const AUTOCHECK_KEY = "zubrilka:math:autocheck";
 const EAGERNESS_KEY = "zubrilka:math:eagerness";
 const BARSIDE_KEY = "zubrilka:math:barside";
+const PRESSURE_KEY = "zubrilka:math:pressure";
+const SMOOTHING_KEY = "zubrilka:math:smoothing";
 const BAR_SIDES = ["top", "bottom", "left", "right"];
 const PHONE_UA = typeof navigator !== "undefined"
   && /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent || "");
@@ -80,9 +287,13 @@ const mdMath = (src) =>
     .replace(/\\\[|\\\]/g, () => "$$")
     .replace(/\\\(|\\\)/g, () => "$");
 
-const randomItem = (excludeId) => {
-  const pool = BANK.filter((x) => x.id !== excludeId);
-  return pool[Math.floor(Math.random() * pool.length)] || BANK[0] || null;
+const chooseUnsolvedItem = (solved = {}, attempted = {}, excludeId = null) => {
+  const unsolved = BANK.filter((x) => !solved[x.id]);
+  const available = unsolved.filter((x) => x.id !== excludeId);
+  const pool = available.length ? available : unsolved;
+  const started = pool.filter((x) => attempted[x.id]);
+  const choices = started.length ? started : pool;
+  return choices[Math.floor(Math.random() * choices.length)] || null;
 };
 
 function useMedia(query) {
@@ -99,7 +310,7 @@ function useMedia(query) {
 const CARD_BASE_W = 340;
 
 /** Плавающее условие на доске: тянется за шапку, угол масштабирует всё содержимое. */
-function FloatingCard({ t, initial, onClose, children }) {
+function FloatingCard({ t, initial, onClose, visible = true, children }) {
   const cardRef = useRef(null);
   const [box, setBox] = useState(initial);
   const drag = useRef(null);
@@ -128,6 +339,8 @@ function FloatingCard({ t, initial, onClose, children }) {
   return (
     <div
       ref={cardRef}
+      aria-hidden={!visible}
+      inert={visible ? undefined : true}
       style={{
         position: "absolute",
         left: box.x,
@@ -140,6 +353,11 @@ function FloatingCard({ t, initial, onClose, children }) {
         border: `1px solid ${t.border}`,
         boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
         overflow: "hidden",
+        // Скрытие — плавным затуханием, карточка остаётся на месте до следующего показа.
+        opacity: visible ? 1 : 0,
+        transform: visible ? "none" : "translateY(-10px) scale(0.98)",
+        transition: "opacity 170ms ease, transform 170ms ease",
+        pointerEvents: visible ? "auto" : "none",
       }}
     >
       <div style={{ height: 28 * k, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", color: t.sub }}>
@@ -177,7 +395,7 @@ function FloatingCard({ t, initial, onClose, children }) {
 function SettingRange({ label, value, min, max, step, onChange, t }) {
   const options = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => {
     const n = Number((min + i * step).toFixed(2));
-    return { id: n, label: label === "Кривизна" ? `${n}%` : `${n} px`, hint: "" };
+    return { id: n, label: label === "Сглаживание" ? `${n}%` : `${n} px`, hint: "" };
   });
   return (
     <div style={{ color: t.sub, fontSize: 13, marginBottom: 6 }}>
@@ -193,14 +411,23 @@ export default function MathEquationsTrainer() {
   const navigate = useNavigate();
   const isPhone = useMedia("(max-width: 767px)") || PHONE_UA;
   const [tab, setTab] = useState("theory");
-  const [item, setItem] = useState(() => randomItem());
+  const [item, setItem] = useState(null);
+  const [initialSelectionReady, setInitialSelectionReady] = useState(false);
   const [photo, setPhoto] = useState("");
   const [result, setResult] = useState(null);
+  const [solved, setSolved] = useState(() => loadMathSolved(auth.currentUser?.uid));
+  const [attempted, setAttempted] = useState({});
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [boardCheckActive, setBoardCheckActive] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
+  const [variantQuery, setVariantQuery] = useState("");
+  const [variantType, setVariantType] = useState([]);
+  const [variantLimit, setVariantLimit] = useState(20);
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [formulasOpen, setFormulasOpen] = useState(false);
+  const [formulaQuery, setFormulaQuery] = useState("");
   const [quota, setQuota] = useState(() => aiRemainingToday());
   const [hasKey, setHasKey] = useState(() => Boolean(getApiKey().trim()));
   const [autoCheck, setAutoCheck] = useState(() => localStorage.getItem(AUTOCHECK_KEY) !== "0");
@@ -214,16 +441,22 @@ export default function MathEquationsTrainer() {
   const [gridOn, setGridOn] = useState(true);
   const [gridStyle, setGridStyle] = useState("lines");
   const [penThickness, setPenThickness] = useState(3);
-  const [penSmoothing, setPenSmoothing] = useState(35);
+  // Ластик независим от пера, но по умолчанию сохраняет прежнее соотношение 8:1.
+  const [eraserThickness, setEraserThickness] = useState(3 * ERASER_RATIO);
+  const [readPressure, setReadPressure] = useState(() => localStorage.getItem(PRESSURE_KEY) !== "0");
+  const [penSmoothing, setPenSmoothing] = useState(() => {
+    const raw = localStorage.getItem(SMOOTHING_KEY);
+    const v = Number(raw);
+    return raw !== null && Number.isFinite(v) && v >= 0 && v <= 100 ? v : 65;
+  });
   const [thicknessOpen, setThicknessOpen] = useState(false);
-  const [minimapOn, setMinimapOn] = useState(false);
   const [condVisible, setCondVisible] = useState(true);
-  const [yashchenkoVisible, setYashchenkoVisible] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [boardMounted, setBoardMounted] = useState(false);
+  const [boardLoading, setBoardLoading] = useState(false);
   const [boardHasInk, setBoardHasInk] = useState(false);
   const [barSide, setBarSide] = useState(() => {
     const v = localStorage.getItem(BARSIDE_KEY);
@@ -236,6 +469,13 @@ export default function MathEquationsTrainer() {
   const thicknessButtonRef = useRef(null);
   const barDragRef = useRef(null);
   const boardRef = useRef(null);
+  const boardOverlayRef = useRef(null);
+  const boardItemRef = useRef(null);
+  const boardLoadTokenRef = useRef(0);
+  const initialSelectionRef = useRef(true);
+  const saveTimerRef = useRef(null);
+  const boardDirtyRef = useRef(false);
+  const lastReportRef = useRef(null);
   const photoInput = useRef(null);
   const idleRef = useRef(null);
   const abortRef = useRef(null);
@@ -247,6 +487,7 @@ export default function MathEquationsTrainer() {
     if (!thicknessOpen) return undefined;
     const closeOutside = (e) => {
       if (thicknessRef.current?.contains(e.target) || thicknessButtonRef.current?.contains(e.target)) return;
+      if (thicknessRef.current?.contains(document.activeElement)) document.activeElement.blur();
       setThicknessOpen(false);
     };
     document.addEventListener("pointerdown", closeOutside);
@@ -269,9 +510,18 @@ export default function MathEquationsTrainer() {
     boardOpenRef.current = boardOpen;
   });
 
+  // «Варианты» — внутренний экран: шапка приложения становится его заголовком и кнопкой назад.
   useEffect(() => {
-    setQuizActive(tab === "train");
-    return () => setQuizActive(false);
+    if (tab !== "variants") return undefined;
+    setScreenTitle("Варианты");
+    setScreenBack(() => {
+      setTypeFilterOpen(false);
+      setTab("train");
+    });
+    return () => {
+      setScreenTitle(null);
+      setScreenBack(null);
+    };
   }, [tab]);
 
   useEffect(() => {
@@ -285,6 +535,70 @@ export default function MathEquationsTrainer() {
   useEffect(() => {
     localStorage.setItem(BARSIDE_KEY, barSide);
   }, [barSide]);
+
+  useEffect(() => {
+    localStorage.setItem(PRESSURE_KEY, readPressure ? "1" : "0");
+  }, [readPressure]);
+
+  useEffect(() => {
+    localStorage.setItem(SMOOTHING_KEY, String(penSmoothing));
+  }, [penSmoothing]);
+
+  useEffect(() => {
+    const userId = auth.currentUser?.uid;
+    let active = true;
+    const localSolved = loadMathSolved(userId);
+    Promise.all([
+      getMathSolvedCloud().catch(() => ({})),
+      listMathBoardAttempts(userId).catch(() => ({})),
+    ]).then(([cloudSolved, localAttempts]) => {
+      if (!active) return;
+      const merged = { ...localSolved, ...cloudSolved };
+      const mergedAttempts = localAttempts;
+      setSolved((current) => ({ ...current, ...merged }));
+      setAttempted(mergedAttempts);
+      Object.keys(cloudSolved).forEach((id) => saveMathSolved(userId, id, true));
+      Object.keys(localSolved).forEach((id) => {
+        if (!cloudSolved[id]) saveMathSolvedCloud(id).catch((e) => console.warn("[math-solved] cloud sync failed:", e?.message || e));
+      });
+      if (initialSelectionRef.current) setItem(chooseUnsolvedItem(merged, mergedAttempts));
+      setInitialSelectionReady(true);
+    }).catch((e) => {
+      console.warn("[math-progress] initial load failed:", e?.message || e);
+      if (active) {
+        if (initialSelectionRef.current) setItem(chooseUnsolvedItem(localSolved));
+        setInitialSelectionReady(true);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const id = item?.id;
+    if (!id) return undefined;
+    let active = true;
+    const boardId = equationBoardId(id);
+    getMathBoard(auth.currentUser?.uid, boardId, id).catch(() => []).then((localStrokes) => {
+      if (!active || itemRef.current?.id !== id) return;
+      const hasDraft = Boolean(localStrokes.length);
+      setAttempted((prev) => {
+        const next = { ...prev };
+        if (hasDraft) next[id] = true;
+        else delete next[id];
+        return next;
+      });
+    });
+    return () => { active = false; };
+  }, [item?.id]);
+
+  useEffect(() => {
+    if (tab !== "variants") return undefined;
+    let active = true;
+    listMathBoardAttempts(auth.currentUser?.uid).catch(() => ({})).then((localAttempts) => {
+      if (active) setAttempted(localAttempts);
+    });
+    return () => { active = false; };
+  }, [tab]);
 
   useEffect(() => onApiKeyChange((k) => setHasKey(Boolean(String(k || "").trim()))), []);
 
@@ -311,6 +625,46 @@ export default function MathEquationsTrainer() {
       setChecking(false);
     }
   }, []);
+
+  // Сохраняем только ту доску, которая реально загружена для текущего уравнения.
+  // Иначе очистка при переходе затрёт чужой черновик.
+  const persistBoardNow = useCallback(() => {
+    clearTimeout(saveTimerRef.current);
+    const id = itemRef.current?.id;
+    if (!id || !boardRef.current || boardItemRef.current !== id) return;
+    const strokes = boardRef.current.getStrokes();
+    boardDirtyRef.current = false;
+    saveMathBoard(auth.currentUser?.uid, equationBoardId(id), strokes)
+      .catch((e) => console.warn("[math-board] save failed:", e?.message || e));
+  }, []);
+
+  const schedulePersist = useCallback(() => {
+    clearTimeout(saveTimerRef.current);
+    if (getMathBoardAutosaveMode() !== "pause") return;
+    saveTimerRef.current = setTimeout(() => {
+      const id = itemRef.current?.id;
+      if (!id || !boardRef.current || boardItemRef.current !== id) return;
+      saveMathBoard(auth.currentUser?.uid, equationBoardId(id), boardRef.current.getStrokes())
+        .catch((e) => console.warn("[math-board] save failed:", e?.message || e));
+    }, 600);
+  }, []);
+
+  useEffect(() => {
+    if (!boardOpen || getMathBoardAutosaveMode() !== "minute") return undefined;
+    const timer = setInterval(() => {
+      if (boardDirtyRef.current) persistBoardNow();
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [boardOpen, persistBoardNow]);
+
+  useEffect(() => {
+    const flush = () => persistBoardNow();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      persistBoardNow();
+    };
+  }, [persistBoardNow]);
 
   const runCheck = useCallback(async (manual, source) => {
     const current = itemRef.current;
@@ -360,7 +714,21 @@ export default function MathEquationsTrainer() {
         signal: ab.signal,
       });
       if (ab.signal.aborted) return;
-      setResult({ ...res, bbox: fromBoard ? boardRef.current?.mapSnapshotBox(res.bbox) || null : null });
+      const errors = (res.errors || []).map((e) => ({
+        ...e,
+        bbox: fromBoard ? boardRef.current?.mapSnapshotBox(e.bbox) || null : null,
+      }));
+      setResult({
+        ...res,
+        errors,
+        source: fromBoard ? "board" : "photo",
+        bbox: errors.find((e) => e.bbox)?.bbox || null,
+      });
+      lastReportRef.current = { item: current, image, result: res };
+      if (res.verdict === "correct") {
+        setSolved(saveMathSolved(auth.currentUser?.uid, current.id));
+        saveMathSolvedCloud(current.id).catch((e) => console.warn("[math-solved] cloud save failed:", e?.message || e));
+      }
       if (!manual) autoCountRef.current += 1;
     } catch (e) {
       if (e?.name === "AbortError" || ab.signal.aborted) return;
@@ -373,7 +741,17 @@ export default function MathEquationsTrainer() {
         setBoardCheckActive(false);
         setQuota(aiRemainingToday());
       }
+      if (fromBoard && getMathBoardAutosaveMode() === "after-check") persistBoardNow();
     }
+  }, [persistBoardNow]);
+
+  // «Это не ошибка» — это и закрытие, и репорт: сохраняем картинку и ответ модели для разбора.
+  const dismissCheck = useCallback(() => {
+    const last = lastReportRef.current;
+    setResult(null);
+    if (!last) return;
+    saveMathCheckReport({ item: last.item, result: last.result, imageDataUrl: last.image })
+      .catch((e) => console.warn("[math-check] report failed:", e?.message || e));
   }, []);
 
   const scheduleAutoCheck = useCallback(() => {
@@ -409,14 +787,36 @@ export default function MathEquationsTrainer() {
     }
   };
 
-  const openBoard = () => {
+  const openBoard = async () => {
+    const id = itemRef.current?.id;
+    if (!id) return;
+    const loadToken = ++boardLoadTokenRef.current;
     setBoardMounted(true);
-    // Кадр с opacity 0, затем плавное появление.
-    requestAnimationFrame(() => setBoardOpen(true));
+    setBoardOpen(true);
+    setBoardLoading(true);
+    let strokes = [];
+    try {
+      const boardId = equationBoardId(id);
+      strokes = await getMathBoard(auth.currentUser?.uid, boardId, id);
+    } catch (e) {
+      console.warn("[math-board] local load failed:", e?.message || e);
+    }
+    if (boardLoadTokenRef.current !== loadToken || itemRef.current?.id !== id || !boardOpenRef.current) return;
+    boardRef.current?.setStrokes(strokes);
+    boardItemRef.current = id;
+    setBoardLoading(false);
   };
 
   const closeBoard = () => {
+    if (document.activeElement && boardRef.current && boardOverlayRef.current?.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    persistBoardNow();
+    boardLoadTokenRef.current += 1;
     setBoardOpen(false);
+    setBoardLoading(false);
+    setResult(null);
+    setError("");
     clearTimeout(idleRef.current);
   };
 
@@ -432,6 +832,21 @@ export default function MathEquationsTrainer() {
     setCanUndo(h.canUndo);
     setCanRedo(h.canRedo);
     setBoardHasInk(!h.empty);
+    const activeId = itemRef.current?.id;
+    if (activeId && boardItemRef.current === activeId) {
+      setAttempted((prev) => {
+        // Тот же объект, если статус не изменился: экран не перерисовывается на каждый штрих.
+        if (Boolean(prev[activeId]) === !h.empty) return prev;
+        const next = { ...prev };
+        if (h.empty) delete next[activeId];
+        else next[activeId] = true;
+        return next;
+      });
+    }
+    if (boardOpenRef.current && activeId && boardItemRef.current === activeId) {
+      boardDirtyRef.current = true;
+      schedulePersist();
+    }
   };
 
   const handleStrokeEnd = () => {
@@ -439,7 +854,12 @@ export default function MathEquationsTrainer() {
     if (boardOpenRef.current) scheduleAutoCheck();
   };
 
-  const nextItem = useCallback(() => {
+  const switchItem = useCallback((next) => {
+    if (!next) return;
+    initialSelectionRef.current = false;
+    boardLoadTokenRef.current += 1;
+    setBoardLoading(false);
+    persistBoardNow();
     cancelCheck();
     autoCountRef.current = 0;
     lastCheckRef.current = 0;
@@ -448,10 +868,18 @@ export default function MathEquationsTrainer() {
     setError("");
     setShowSolution(false);
     setBoardHasInk(false);
-    setItem((prev) => randomItem(prev?.id));
+    setItem(next);
+    boardItemRef.current = null;
     boardRef.current?.clear();
     boardRef.current?.resetZoom();
-  }, [cancelCheck]);
+  }, [cancelCheck, persistBoardNow]);
+
+  const nextItem = useCallback(() => switchItem(chooseUnsolvedItem(solved, attempted, itemRef.current?.id)), [switchItem, solved, attempted]);
+
+  const pickVariant = useCallback((variant) => {
+    switchItem(variant);
+    setTab("train");
+  }, [switchItem]);
 
   const startBarDrag = (e) => {
     e.preventDefault();
@@ -512,16 +940,96 @@ export default function MathEquationsTrainer() {
   const inks = theme === "dark" ? INKS_DARK : INKS_LIGHT;
   const ink = (inks[inkIdx] || inks[0]).c;
   const paper = t.bg;
-  const yashchenkoMood = result?.verdict === "critical"
-    ? result.severity === "high" ? "insane" : result.severity === "medium" ? "mad" : "angry"
-    : "good";
-  const yashchenkoFallback = { good: "🙂", angry: "😠", mad: "😡", insane: "🤯" }[yashchenkoMood];
+  // Баблы появляются только там, где ошибку реально видно — на доске с подсветкой.
+  const boardErrors = boardOpen && result?.source === "board" && shouldShowHint(result)
+    ? (result.errors || [])
+        .filter((e) => e.bbox && (e.hint || e.step))
+        .map((e) => {
+          const mood = e.severity === "high" ? "insane" : e.severity === "low" ? "angry" : "mad";
+          return {
+            ...e.bbox,
+            severity: e.severity,
+            comment: e.hint || e.step,
+            explain: e.explain || "",
+            face: `/images/yashchenko/yashchenko_${mood}.webp`,
+          };
+        })
+    : [];
+  const boardBubble = boardErrors.length > 0;
+  const showResultPanel = Boolean(result) && !boardBubble && (result.verdict !== "critical" || shouldShowHint(result));
   const gridColor = theme === "dark" ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.07)";
   const vertical = barSide === "left" || barSide === "right";
+  const solvedCount = BANK.filter((x) => solved[x.id]).length;
+  const typeChip = { padding: "2px 8px", borderRadius: 999, background: t.raised, color: t.sub, fontSize: 11, fontWeight: 600 };
+  const attemptColor = theme === "dark" ? "#ffd166" : "#8a5700";
+  const attemptTint = theme === "dark" ? "rgba(255, 190, 40, 0.12)" : "rgba(255, 190, 40, 0.16)";
+  const variantTypes = BANK_TYPES;
+  const query = variantQuery.trim().toLowerCase();
+  const visibleVariants = BANK_SEARCH_INDEX.filter(({ variant, text, fuzzyText }) => {
+    if (variantType.length && !variantType.includes(variant.type)) return false;
+    if (!query) return true;
+    // Fast path for normal substring searches; retain fuzzy matching for typos.
+    return text.includes(query) || fuzzyScore(fuzzyText, query) >= 0;
+  }).map(({ variant }) => variant);
+  const formulaSearch = formulaQuery.trim().toLocaleLowerCase("ru");
+  const formulaTokens = formulaSearch.split(/\s+/).filter(Boolean);
+  const matchesFormulaSearch = (searchable) => {
+    const text = searchable.toLocaleLowerCase("ru");
+    return formulaTokens.every((token) => text.includes(token)) || fuzzyScore(text, formulaSearch) >= 0;
+  };
+  const filteredFormulaSections = BOARD_FORMULA_SECTIONS.map((section) => {
+    const sectionText = `${section.title} ${section.title === "Таблица значений" ? "синус косинус тангенс tg значения" : ""}`.toLocaleLowerCase("ru");
+    const sectionMatches = formulaTokens.length > 0 && formulaTokens.every((token) => sectionText.includes(token));
+    const formulas = section.formulas.map((formula, index) => ({
+      equation: formula,
+      name: section.formulaNames?.[index] || "Формула",
+    })).filter(({ equation, name }) => {
+      if (!formulaTokens.length || sectionMatches) return true;
+      const aliases = BOARD_FORMULA_SEARCH_TERMS
+        .filter(([needle]) => equation.includes(needle))
+        .map(([, terms]) => terms)
+        .join(" ");
+      const searchable = `${section.title} ${name} ${equation} ${aliases}`;
+      return matchesFormulaSearch(searchable);
+    });
+    const tableRows = (section.table?.rows || []).map((row, index) => ({
+      row,
+      name: section.table?.rowNames?.[index] || "",
+    })).filter(({ row, name }) => {
+      if (!formulaTokens.length || sectionMatches) return true;
+      const rowName = section.title === "Таблица значений"
+        ? row[0] === "\\sin x" ? "синус" : row[0] === "\\cos x" ? "косинус" : "тангенс tg"
+        : section.title === "Формулы приведения" ? "синус косинус тангенс котангенс sin cos tg ctg приведение"
+          : section.title === "Частные случаи (тригонометрия)" ? "частные случаи синус косинус тангенс котангенс нули"
+          : "";
+      const searchable = `${section.title} ${name} ${row.join(" ")} ${rowName}`;
+      return matchesFormulaSearch(searchable);
+    });
+    const tableMarkdown = section.table
+      ? [
+          `| ${section.table.headers.map((cell) => `$${cell}$`).join(" | ")} |`,
+          `| ${section.table.headers.map(() => "---").join(" | ")} |`,
+          ...tableRows.map(({ row }) => `| ${row.map((cell) => `$${cell}$`).join(" | ")} |`),
+        ].join("\n")
+      : "";
+    return { ...section, formulas, tableRows, tableMarkdown };
+  }).filter((section) => section.formulas.length || section.tableRows.length);
 
-  const conditionRows = (size) => item && (
+  const conditionRows = (size, showInProgress = false) => item && (
     <>
-      <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>УРАВНЕНИЕ №{item.id}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>УРАВНЕНИЕ №{item.id}</div>
+        {item.type ? <span style={typeChip}>{item.type}</span> : null}
+        {solved[item.id] ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: t.success, fontSize: 11, fontWeight: 700 }}>
+            <CheckCircle2 size={14} /> Решено
+          </span>
+        ) : showInProgress && (attempted[item.id] || boardHasInk) ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: attemptTint, color: attemptColor, fontSize: 11, fontWeight: 800 }}>
+            <AlertTriangle size={12} /> Не завершено
+          </span>
+        ) : null}
+      </div>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 8 }}>
         <span style={{ color: t.sub, fontSize: size - 3, lineHeight: 1.6, flexShrink: 0 }}>а)</span>
         <MathText as="div" text={`$${item.equation}$`} style={{ flex: 1, minWidth: 0, fontSize: size, overflowX: "auto", overflowY: "hidden" }} />
@@ -537,20 +1045,35 @@ export default function MathEquationsTrainer() {
 
   const renderResult = () => {
     if (checking || !result) return null;
-    if (shouldShowHint(result)) {
+    if (shouldShowHint(result) && !boardBubble) {
+      const errors = result.errors?.length ? result.errors : [result];
       return (
         <div style={{ padding: "14px 16px", borderRadius: 16, border: `1px solid ${t.danger}`, background: t.dangerTint }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, color: t.danger, fontSize: 13, fontWeight: 700 }}>
-            <AlertTriangle size={15} /> Возможная ошибка
+            <AlertTriangle size={15} /> Возможные ошибки
           </div>
-          <div style={{ marginTop: 8, color: t.text, fontSize: 16, fontStyle: "italic" }}>«{result.step}»</div>
-          <div style={{ marginTop: 6, color: t.text, fontSize: 14, lineHeight: 1.5 }}>{result.hint}</div>
-          <button type="button" onClick={() => setResult(null)} style={{ ...linkBtn, marginTop: 8, textDecoration: "underline" }}>Это не ошибка</button>
+          {errors.map((e, i) => (
+            <div key={i} style={{ marginTop: i ? 10 : 8 }}>
+              {e.step ? <MathText text={`«${e.step}»`} style={{ color: t.text, fontSize: 16, fontStyle: "italic" }} /> : null}
+              {e.hint ? <MathText text={e.hint} style={{ marginTop: 4, color: t.text, fontSize: 14, lineHeight: 1.5 }} /> : null}
+              {e.explain ? (
+                <details style={{ marginTop: 6, color: t.sub, fontSize: 13 }}>
+                  <summary style={{ cursor: "pointer", width: "fit-content" }}>Объяснить</summary>
+                  <MathText text={e.explain} style={{ marginTop: 4, lineHeight: 1.5 }} />
+                </details>
+              ) : null}
+            </div>
+          ))}
+          <button type="button" onClick={dismissCheck} style={{ ...linkBtn, marginTop: 8, textDecoration: "underline" }}>Это не ошибка</button>
         </div>
       );
     }
     if (result.verdict === "correct") {
-      return <div style={{ padding: "12px 16px", borderRadius: 14, background: t.successTint, color: t.success, fontSize: 15, fontWeight: 700 }}>Верно.</div>;
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "12px 16px", borderRadius: 14, background: t.successTint, color: t.success, fontSize: 15, fontWeight: 700 }}>
+          <CheckCircle2 size={17} /> Верно.
+        </div>
+      );
     }
     if (result.verdict === "incomplete") {
       return <div style={{ padding: "12px 16px", borderRadius: 14, background: t.surface, color: t.sub, fontSize: 13 }}>Пока без критических ошибок — продолжай.</div>;
@@ -588,6 +1111,7 @@ export default function MathEquationsTrainer() {
   const toolbar = (
     <div
       ref={barRef}
+      className="math-board-toolbar"
       onPointerMove={moveBarDrag}
       onPointerUp={endBarDrag}
       onPointerCancel={endBarDrag}
@@ -599,13 +1123,10 @@ export default function MathEquationsTrainer() {
         alignItems: "center",
         justifyContent: "center",
         flexDirection: vertical ? "column" : "row",
-        flexWrap: vertical ? "nowrap" : "wrap",
-        gap: 2,
-        rowGap: 4,
         width: vertical ? undefined : "max-content",
         maxWidth: vertical ? 64 : "min(1500px, calc(100vw - 96px))",
         maxHeight: vertical ? "min(900px, calc(100vh - 96px))" : undefined,
-        overflowY: vertical ? "auto" : "visible",
+        overflow: vertical ? "hidden" : "visible",
         padding: 6,
         borderRadius: vertical ? 26 : 22,
         background: t.surface,
@@ -616,16 +1137,19 @@ export default function MathEquationsTrainer() {
         transition: barDrag ? "none" : "opacity 120ms ease",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2 }}>
-      <button
-        type="button"
-        onPointerDown={startBarDrag}
-        aria-label="Переместить панель"
-        style={{ ...toolBtn, width: 28, height: 28, cursor: "grab", color: t.sub, touchAction: "none", position: vertical ? "sticky" : undefined, top: vertical ? 0 : undefined, zIndex: vertical ? 2 : undefined, background: vertical ? t.surface : "none" }}
-      >
-        {vertical ? <GripHorizontal size={15} /> : <GripVertical size={15} />}
-      </button>
+      <div style={{ position: vertical ? "relative" : undefined, zIndex: vertical ? 2 : undefined, flexShrink: 0, height: vertical ? 44 : undefined, minHeight: vertical ? 44 : undefined, boxSizing: "border-box", display: "grid", placeItems: "center", background: vertical ? t.surface : "none" }}>
+        <button
+          type="button"
+          onPointerDown={startBarDrag}
+          aria-label="Переместить панель"
+          style={{ ...toolBtn, width: 28, height: 28, cursor: "grab", color: t.sub, touchAction: "none" }}
+        >
+          {vertical ? <GripHorizontal size={15} /> : <GripVertical size={15} />}
+        </button>
+      </div>
 
+      <div style={{ display: vertical ? "flex" : "contents", alignItems: "center", justifyContent: vertical ? "flex-start" : "center", flexDirection: vertical ? "column" : "row", flexWrap: vertical ? "nowrap" : "wrap", gap: 2, rowGap: 4, minHeight: 0, maxHeight: vertical ? "calc(min(900px, calc(100vh - 96px)) - 44px)" : undefined, overflowY: vertical ? "auto" : "visible", overflowX: vertical ? "hidden" : "visible", scrollbarWidth: vertical ? "none" : undefined }}>
+      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
       <button type="button" onClick={() => boardRef.current?.undo()} disabled={!canUndo} aria-label="Отменить" style={{ ...toolBtn, opacity: canUndo ? 1 : 0.35 }}>
         <Undo2 size={17} />
       </button>
@@ -636,7 +1160,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d1")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
       {inks.map(({ c, label }, i) => {
         const active = !eraser && !handTool && inkIdx === i;
         return (
@@ -678,7 +1202,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d2")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
       <button
         type="button"
         onClick={() => setGridOn((v) => !v)}
@@ -697,29 +1221,11 @@ export default function MathEquationsTrainer() {
       >
         {condVisible ? <Eye size={17} /> : <EyeOff size={17} />}
       </button>
-      <button
-        type="button"
-        onClick={() => setYashchenkoVisible((v) => !v)}
-        aria-label="Ященко-мер"
-        aria-pressed={yashchenkoVisible}
-        style={{ ...toolBtn, background: yashchenkoVisible ? t.raised : "none" }}
-      >
-        <Smile size={17} />
-      </button>
-      <button
-        type="button"
-        onClick={() => setMinimapOn((v) => !v)}
-        aria-label="Мини-карта"
-        aria-pressed={minimapOn}
-        style={{ ...toolBtn, background: minimapOn ? t.raised : "none" }}
-      >
-        <Map size={17} />
-      </button>
       </div>
 
       {divider("d3")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
       <button type="button" onClick={() => boardRef.current?.zoomOut()} aria-label="Уменьшить" style={toolBtn}>
         <ZoomOut size={17} />
       </button>
@@ -739,6 +1245,9 @@ export default function MathEquationsTrainer() {
       </button>
       <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Настройки проверки" style={toolBtn}>
         <SlidersHorizontal size={17} />
+      </button>
+      <button type="button" onClick={() => setFormulasOpen(true)} aria-label="Формулы" title="Формулы" style={{ ...toolBtn, fontSize: 17, fontWeight: 800 }}>
+        <CircleHelp size={17} />
       </button>
       </div>
 
@@ -778,11 +1287,13 @@ export default function MathEquationsTrainer() {
           {checking ? "Проверяю…" : "Проверить"}
         </button>
       )}
+      </div>
     </div>
   );
 
   const boardOverlay = boardMounted && createPortal(
     <div
+      ref={boardOverlayRef}
       aria-hidden={!boardOpen}
       inert={boardOpen ? undefined : true}
       style={{
@@ -800,6 +1311,7 @@ export default function MathEquationsTrainer() {
       <Whiteboard
         ref={boardRef}
         active={boardOpen}
+        loading={boardLoading}
         tool={handTool ? "hand" : "pen"}
         color={ink}
         paper={paper}
@@ -808,9 +1320,11 @@ export default function MathEquationsTrainer() {
         gridColor={gridColor}
         eraser={eraser}
         strokeThickness={penThickness}
+        eraserThickness={eraserThickness}
+        readPressure={readPressure}
         penSmoothing={penSmoothing}
-        minimap={minimapOn}
-        errorBox={boardOpen && shouldShowHint(result) ? { ...result.bbox, severity: result.severity } : null}
+        errorBoxes={boardErrors}
+        onErrorDismiss={dismissCheck}
         lockSnapshot={boardCheckActive}
         onInk={() => {
           if (checkingRef.current) return;
@@ -841,28 +1355,31 @@ export default function MathEquationsTrainer() {
           alignItems: "center",
           justifyContent: "center",
           cursor: "pointer",
+          zIndex: 501,
           boxShadow: "0 4px 14px rgba(0,0,0,0.14)",
         }}
       >
         <X size={20} />
       </button>
 
-      {condVisible && (
-        <FloatingCard t={t} initial={{ x: 12, y: 64, w: 340 }} onClose={() => setCondVisible(false)}>
-          {conditionRows(17)}
-        </FloatingCard>
-      )}
-      {yashchenkoVisible && (
-        <FloatingCard t={t} initial={{ x: Math.max(12, Math.min(370, window.innerWidth - 252)), y: window.innerWidth < 640 ? 250 : 64, w: 240 }} onClose={() => setYashchenkoVisible(false)}>
-          <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", marginBottom: 8 }}>ЯЩЕНКО-МЕР</div>
-          <div style={{ position: "relative", width: "100%", minHeight: 120, display: "grid", placeItems: "center", borderRadius: 10, overflow: "hidden", background: t.raised }}>
-            <img src={`/images/yashchenko/yashchenko_${yashchenkoMood}.webp`} alt={`Ященко: ${yashchenkoMood}`} onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling.style.display = "grid"; }} style={{ display: "block", width: "100%", maxHeight: 260, objectFit: "contain" }} />
-            <div aria-hidden="true" style={{ display: "none", width: "100%", minHeight: 120, placeItems: "center", fontSize: 72 }}>{yashchenkoFallback}</div>
+      <FloatingCard t={t} initial={{ x: 12, y: barSide === "top" || window.innerWidth < 420 ? 64 : 12, w: 340 }} visible={condVisible} onClose={() => setCondVisible(false)}>
+        {conditionRows(17)}
+      </FloatingCard>
+
+      {boardLoading && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{ position: "absolute", inset: 0, zIndex: 500, display: "grid", placeItems: "center", background: "rgba(0,0,0,0.16)", color: t.text }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderRadius: 16, background: t.surface, boxShadow: "0 6px 24px rgba(0,0,0,0.2)", fontSize: 14, fontWeight: 600 }}>
+            <LoaderCircle size={18} style={{ animation: "spin 1s linear infinite" }} />
+            Загружаем доску…
           </div>
-        </FloatingCard>
+        </div>
       )}
 
-      {(error || checking || result) && (
+      {(error || checking || showResultPanel) && (
         <div
           style={{
             position: "fixed",
@@ -891,7 +1408,8 @@ export default function MathEquationsTrainer() {
       {toolbar}
       <div ref={thicknessRef} aria-hidden={!thicknessOpen} style={{ position: "fixed", zIndex: 403, ...(barSide === "bottom" ? { left: "50%", bottom: 76, transform: `translateX(-50%) scale(${thicknessOpen ? 1 : 0.96})` } : barSide === "top" ? { left: "50%", top: 76, transform: `translateX(-50%) scale(${thicknessOpen ? 1 : 0.96})` } : barSide === "left" ? { left: 72, top: "50%", transform: `translateY(-50%) scale(${thicknessOpen ? 1 : 0.96})` } : { right: 72, top: "50%", transform: `translateY(-50%) scale(${thicknessOpen ? 1 : 0.96})` }), width: 270, padding: "12px 14px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, boxShadow: "0 8px 24px rgba(0,0,0,0.22)", opacity: thicknessOpen ? 1 : 0, pointerEvents: thicknessOpen ? "auto" : "none", transition: "opacity 170ms ease, transform 170ms ease" }}>
           <div style={{ color: t.text, fontSize: 13, fontWeight: 700 }}>Толщина пера и ластика</div>
-          <SettingRange label="" value={penThickness} min={1} max={12} step={0.5} onChange={setPenThickness} t={t} />
+          <SettingRange label="Перо" value={penThickness} min={1} max={12} step={0.5} onChange={setPenThickness} t={t} />
+          <SettingRange label="Ластик" value={eraserThickness} min={8} max={96} step={4} onChange={setEraserThickness} t={t} />
       </div>
       {barDrag && BAR_SIDES.map((side) => (
         <div key={side} aria-hidden="true" style={{ position: "fixed", zIndex: 402, width: side === "left" || side === "right" ? 54 : 86, height: side === "left" || side === "right" ? 86 : 54, [side]: 10, [side === "left" || side === "right" ? "top" : "left"]: "50%", transform: side === "left" || side === "right" ? "translateY(-50%)" : "translateX(-50%)", border: `2px dashed ${t.sub}`, borderRadius: 16, background: "rgba(128,128,128,0.12)", pointerEvents: "none" }} />
@@ -899,6 +1417,105 @@ export default function MathEquationsTrainer() {
     </div>,
     document.body
   );
+
+  if (tab === "variants") {
+    return (
+      <div key="variants" style={{ paddingTop: 4, animation: `screenInRight ${DURATION}ms ${EASE} both` }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.4 }}>
+            Черновики доски сохраняются только на этом устройстве. Отметки «Решено» синхронизируются с аккаунтом.
+          </div>
+          <div style={{ color: t.sub, fontSize: 12, flexShrink: 0 }}>Решено {solvedCount} из {BANK.length}</div>
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <input
+            value={variantQuery}
+            onChange={(e) => { setVariantQuery(e.target.value); setVariantLimit(20); }}
+            placeholder="Поиск по номеру или типу"
+            style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 15, fontFamily: "inherit", outline: "none" }}
+          />
+          <button
+            type="button"
+            className="press"
+            onClick={() => setTypeFilterOpen(true)}
+            aria-label="Фильтр по типу уравнения"
+            style={{ flexShrink: 0, width: 50, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, border: `1px solid ${variantType.length ? t.invBg : t.border}`, background: variantType.length ? t.invBg : t.surface, color: variantType.length ? t.inv : t.sub, cursor: "pointer" }}
+          >
+            <SlidersHorizontal size={19} />
+          </button>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+          {visibleVariants.slice(0, variantLimit).map((variant) => {
+            const done = Boolean(solved[variant.id]);
+            const current = variant.id === item?.id;
+            const inProgress = !done && (Boolean(attempted[variant.id]) || (current && boardHasInk));
+            return (
+              <button
+                key={variant.id}
+                type="button"
+                className="press"
+                onClick={() => pickVariant(variant)}
+                style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 14px", borderRadius: 16, border: `1px solid ${done ? t.success : inProgress ? attemptColor : current ? t.text : t.border}`, background: current ? t.raised : t.surface, color: t.text, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
+              >
+                <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", background: done ? t.successTint : t.raised, color: done ? t.success : t.text, fontSize: 14, fontWeight: 700 }}>
+                  {done ? <Check size={17} strokeWidth={3} /> : variant.id}
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "inline-block", ...typeChip }}>{variant.type || "Уравнение"}</span>
+                  <MathText text={`$${variant.equation}$`} style={{ marginTop: 4, fontSize: 13, lineHeight: 1.4, maxHeight: 38, overflow: "hidden" }} />
+                </span>
+                {inProgress && <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 9px", borderRadius: 999, background: attemptTint, color: attemptColor, fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}><AlertTriangle size={12} />Не завершено</span>}
+              </button>
+            );
+          })}
+          {visibleVariants.length === 0 ? (
+            <div style={{ color: t.sub, fontSize: 13, padding: "16px 4px", textAlign: "center" }}>Ничего не нашлось.</div>
+          ) : null}
+        </div>
+        {visibleVariants.length > variantLimit ? (
+          <Button
+            onClick={() => setVariantLimit((limit) => limit + 20)}
+            style={{ marginTop: 10, padding: "12px 14px" }}
+          >
+            Показать ещё {Math.min(20, visibleVariants.length - variantLimit)}
+          </Button>
+        ) : null}
+
+        <Modal open={typeFilterOpen} onClose={() => setTypeFilterOpen(false)} title="Типы уравнений" maxWidth={340} maxHeight="70dvh" pad="20px 18px 16px" zIndex={600}>
+          {["", ...variantTypes].map((type) => {
+            const active = type ? variantType.includes(type) : variantType.length === 0;
+            return (
+              <button
+                key={type || "all"}
+                type="button"
+                className="rowpress"
+                role="checkbox"
+                aria-checked={active}
+                onClick={() => {
+                  setVariantLimit(20);
+                  if (!type) setVariantType([]);
+                  else setVariantType((prev) => (prev.includes(type) ? prev.filter((x) => x !== type) : [...prev, type]));
+                }}
+                style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "12px 14px", marginBottom: 8, borderRadius: 14, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 6, boxSizing: "border-box", border: `2px solid ${active ? t.invBg : t.sub}`, background: active ? t.invBg : "transparent", display: "grid", placeItems: "center" }}
+                >
+                  {active ? <Check size={14} color={t.inv} strokeWidth={3} /> : null}
+                </span>
+                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {type || "Все типы"}
+                </span>
+              </button>
+            );
+          })}
+        </Modal>
+
+        <BackToTop />
+      </div>
+    );
+  }
 
   if (tab === "theory") {
     return (
@@ -914,16 +1531,37 @@ export default function MathEquationsTrainer() {
     );
   }
 
+  if (!initialSelectionReady) {
+    return (
+      <div style={{ paddingTop: 4 }}>
+        {renderTop()}
+        <div role="status" aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, padding: "28px 12px", color: t.sub, fontSize: 14 }}>
+          <LoaderCircle size={17} style={{ animation: "spin 1s linear infinite" }} />
+          Подбираем нерешённое уравнение…
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ paddingTop: 4 }}>
       {renderTop()}
 
       {item ? (
-        <div style={{ marginTop: 12, padding: "16px 16px 14px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface }}>
-          {conditionRows(21)}
-        </div>
+        <button
+          type="button"
+          className="press"
+          onClick={() => { setVariantQuery(""); setVariantType([]); setVariantLimit(20); setTab("variants"); }}
+          aria-label={`Открыть список уравнений, текущее №${item.id}`}
+          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 12, padding: "16px 14px 16px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
+        >
+          <span style={{ flex: 1, minWidth: 0, display: "block" }}>{conditionRows(21, true)}</span>
+          <ChevronRight size={18} color={t.sub} style={{ flexShrink: 0 }} />
+        </button>
       ) : (
-        <div style={{ color: t.sub, fontSize: 14, padding: "16px 0" }}>Банк уравнений пуст — заполни math-equations-bank.js.</div>
+        <div style={{ color: t.sub, fontSize: 14, padding: "16px 0" }}>
+          {BANK.length && solvedCount === BANK.length ? "Все уравнения решены. Выбери вариант из списка, чтобы повторить." : "Банк уравнений пуст — заполни math-equations-bank.js."}
+        </div>
       )}
 
       <input ref={photoInput} type="file" accept="image/*" capture="environment" onChange={onPhoto} style={{ display: "none" }} />
@@ -1032,11 +1670,65 @@ export default function MathEquationsTrainer() {
         <div style={{ color: t.sub, fontSize: 12, marginTop: 12 }}>ИИ-проверок осталось сегодня: {quota}</div>
         <div style={{ marginTop: 18, borderTop: `1px solid ${t.border}`, paddingTop: 16 }}>
           <div style={{ color: t.text, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>Перо</div>
-          <SettingRange label="Кривизна" value={penSmoothing} min={0} max={100} step={5} onChange={setPenSmoothing} t={t} />
+          <button
+            type="button"
+            aria-pressed={readPressure}
+            onClick={() => setReadPressure((v) => !v)}
+            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 0, marginBottom: 6, background: "none", border: "none", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
+          >
+            <span style={{ display: "block", color: t.text, fontSize: 15, fontWeight: 700 }}>Читать силу нажатия пера</span>
+            <Switch on={readPressure} />
+          </button>
+          <SettingRange label="Сглаживание" value={penSmoothing} min={0} max={100} step={5} onChange={setPenSmoothing} t={t} />
         </div>
         <div style={{ marginTop: 14, borderTop: `1px solid ${t.border}`, paddingTop: 16 }}>
           <div style={{ color: t.text, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>Сетка</div>
           <Segmented value={gridStyle} onChange={setGridStyle} options={[{ v: "lines", label: "Линии" }, { v: "dots", label: "Точки" }]} style={{ width: "100%" }} />
+        </div>
+      </Modal>
+
+      <Modal open={formulasOpen} onClose={() => setFormulasOpen(false)} title="Формулы для задания 13" maxWidth={620} zIndex={610} maxHeight="82dvh" pad="20px 18px" style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.45, marginBottom: 14 }}>
+          Основные тождества и преобразования. В формулах общего решения k — любое целое число.
+        </div>
+        <input
+          type="text"
+          value={formulaQuery}
+          onChange={(e) => setFormulaQuery(e.target.value)}
+          placeholder="Название, часть слова или формула: Виета, синус…"
+          aria-label="Поиск по формулам"
+          style={{ width: "100%", boxSizing: "border-box", flexShrink: 0, padding: "11px 13px", marginBottom: 12, borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.text, font: "inherit", outline: "none" }}
+        />
+        <div
+          className="formula-list-scroll"
+          style={{
+            display: "grid",
+            gap: 12,
+            overflowY: "auto",
+            minHeight: 0,
+            flex: "1 1 auto",
+            overscrollBehavior: "contain",
+            "--formula-scrollbar-thumb": t.sub,
+            "--formula-scrollbar-hover": t.text,
+          }}
+        >
+          {filteredFormulaSections.map((section) => (
+            <div key={section.title} style={{ padding: 12, borderRadius: 16, border: `1px solid ${t.border}`, background: t.raised }}>
+              <div style={{ color: t.text, fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{section.title}</div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {section.formulas.map(({ equation, name }) => (
+                  <div key={`${name}-${equation}`} style={{ padding: "8px 10px", borderRadius: 10, background: t.surface, overflowX: "auto" }}>
+                    <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>{name}</div>
+                    <MathText text={`$$${equation}$$`} style={{ margin: 0, fontSize: 15 }} />
+                  </div>
+                ))}
+              </div>
+              {section.tableRows.length > 0 && <MarkdownText text={section.tableMarkdown} t={t} style={{ marginTop: 8 }} uppercaseTableHeaders={false} />}
+            </div>
+          ))}
+          {filteredFormulaSections.length === 0 && (
+            <div style={{ color: t.sub, padding: 18, textAlign: "center", fontSize: 14 }}>Ничего не найдено</div>
+          )}
         </div>
       </Modal>
 

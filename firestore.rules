@@ -18,6 +18,29 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create, update: if signedIn() && request.auth.uid == userId;
       allow delete: if signedIn() && request.auth.uid == userId;
+
+      match /math_boards/{itemId} {
+        function validBoard() {
+          return request.resource.data.keys().hasOnly(['strokes_json', 'updated_at'])
+            && request.resource.data.keys().hasAll(['strokes_json', 'updated_at'])
+            && request.resource.data.strokes_json is string
+            && request.resource.data.strokes_json.size() <= 850000
+            && request.resource.data.updated_at == request.time;
+        }
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId && validBoard();
+      }
+
+      match /math_solved/{itemId} {
+        function validSolvedMark() {
+          return request.resource.data.keys().hasOnly(['solved', 'updated_at'])
+            && request.resource.data.keys().hasAll(['solved', 'updated_at'])
+            && request.resource.data.solved == true
+            && request.resource.data.updated_at == request.time;
+        }
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId && validSolvedMark();
+      }
     }
 
     // Публичный маркер релиза (версия для баннера в приложении)
@@ -93,6 +116,17 @@ service cloud.firestore {
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1
         && request.resource.data.rating <= 5
+        && request.resource.data.created_at == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Спорные проверки задания 13: пишет сам ученик, читаются в консоли Firebase.
+    match /math_check_reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.owner_id == request.auth.uid
+        && request.resource.data.image_data_url is string
+        && request.resource.data.image_data_url.size() < 950000
+        && request.resource.data.result is map
         && request.resource.data.created_at == request.time;
       allow read, update, delete: if false;
     }

@@ -18,6 +18,7 @@ import { db, auth } from "../firebase";
 import { averageResultsByTest } from "../components/ResultCard";
 import { nextReview, nextStreak } from "../progress";
 import { remapDoc, validateImport } from "../importData";
+import { exportMathBoards, importMathBoards } from "../mathBoardStore";
 
 const uid = () => {
   const u = auth.currentUser?.uid;
@@ -61,6 +62,42 @@ export async function submitAnonymousFeedback(rating) {
   const value = Number(rating);
   if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error("Rating must be between 1 and 5");
   return addDoc(collection(db, "feedback"), { rating: value, created_at: serverTimestamp() });
+}
+
+/** Спорная проверка задания 13: картинка, ответ модели и нажатие «Это не ошибка». */
+export async function saveMathCheckReport({ item, result, imageDataUrl }) {
+  return addDoc(collection(db, "math_check_reports"), {
+    owner_id: uid(),
+    item_id: item?.id ?? null,
+    equation: item?.equation || "",
+    interval: item?.interval || "",
+    reference: item?.reference || "",
+    image_data_url: imageDataUrl || "",
+    result: JSON.parse(JSON.stringify(result || {})),
+    created_at: serverTimestamp(),
+  });
+}
+
+export async function getMathSolvedCloud() {
+  const userId = auth.currentUser?.uid;
+  if (!userId) return {};
+  const snap = await getDocs(collection(db, "users", userId, "math_solved"));
+  const solved = {};
+  snap.forEach((mark) => {
+    if (!mark.data().solved) return;
+    const itemId = mark.id.startsWith("equation:") ? mark.id.slice("equation:".length) : null;
+    if (itemId) solved[itemId] = 1;
+  });
+  return solved;
+}
+
+export async function saveMathSolvedCloud(itemId) {
+  const userId = auth.currentUser?.uid;
+  if (!userId || !itemId) return;
+  await setDoc(doc(db, "users", userId, "math_solved", `equation:${itemId}`), {
+    solved: true,
+    updated_at: serverTimestamp(),
+  });
 }
 
 export async function updateUserProfile({ name, photo_url, polza_key, fcm_token, push_enabled }) {
@@ -750,6 +787,7 @@ export async function exportUserData() {
     notes,
     tests: ts.docs.map((d) => ({ id: d.id, ...d.data() })),
     results: rs.docs.map((d) => ({ id: d.id, ...d.data() })),
+    math_boards: await exportMathBoards(auth.currentUser?.uid),
   };
 }
 
@@ -786,6 +824,7 @@ function importedTime(raw) {
 export async function importUserData(data) {
   validateImport(data);
   const me = uid();
+  await importMathBoards(me, data.math_boards || []);
   const alloc = (kind, items) => items.map((old) => ({ old, ref: doc(collection(db, kind)) }));
   const plans = {
     subjects: alloc("subjects", data.subjects),

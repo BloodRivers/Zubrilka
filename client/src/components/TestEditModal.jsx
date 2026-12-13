@@ -5,7 +5,6 @@ import Button from "./Button";
 import Modal from "./Modal";
 import FieldLabel from "./FieldLabel";
 import Switch from "./Switch";
-import { sfx } from "../sfx";
 import { setTestPublic, updateTest, getTest, deleteTest } from "../api/firestore";
 import { auth } from "../firebase";
 
@@ -124,7 +123,7 @@ export default function TestEditModal({ open, testId, title, subjectName, onClos
       <FieldLabel t={t}>Параметры</FieldLabel>
       <button
         type="button"
-        onClick={() => { if (!isOwner) return; sfx.tap(); setIsPublic((p) => !p); }}
+        onClick={() => { if (!isOwner) return; setIsPublic((p) => !p); }}
         disabled={!isOwner || busy}
         style={{
           display: "flex",
