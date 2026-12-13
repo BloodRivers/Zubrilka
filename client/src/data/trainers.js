@@ -14,4 +14,5 @@ export const TRAINER_LIST = [
   { id: "expressive-means", title: "Средства выразительности", sub: "Задание 22: тропы и фигуры речи", useSubject: "russian" },
   { id: "inf-task2", title: "Таблицы истинности", sub: "Задание 2 ЕГЭ — восстанови столбцы по фрагменту таблицы", useSubject: "informatics" },
   { id: "math-equations", title: "Уравнения", sub: "Задание 13 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
+  { id: "math-inequalities", title: "Неравенства", sub: "Задание 15 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
 ];

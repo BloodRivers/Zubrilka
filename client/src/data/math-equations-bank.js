@@ -21,6 +21,7 @@
 export const MATH_EQUATION_BANK = [
   {
     id: 1, // FDA042
+    source: "Источник: Открытый банк ФИПИ. Номер: FDA042",
     type: "Смешанное",
     equation: String.raw`\frac{9^{\sin 2x}-3^{2\sqrt{2}\sin x}}{\sqrt{11\sin x}}=0`,
     interval: String.raw`[\frac{7\pi}{2};5\pi]`,
@@ -79,6 +80,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 2, // 638272
+    source: "Источник: Открытый банк ФИПИ. Номер: 638272",
     type: "Логарифмическое",
     equation: String.raw`\frac{\log_2^2(\sin x)+\log_2(\sin x)}{2\cos x+\sqrt{3}}=0`,
     interval: String.raw`[0;\frac{3\pi}{2}]`,
@@ -157,6 +159,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 3, // 617B18
+    source: "Источник: Открытый банк ФИПИ. Номер: 617B18",
     type: "Смешанное",
     equation: String.raw`8\cdot16^{\sin^2 x}-2\cdot4^{\cos 2x}=63`,
     interval: String.raw`[\frac{7\pi}{2};5\pi]`,
@@ -243,6 +246,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 4, // AD8FD9
+    source: "Источник: Открытый банк ФИПИ. Номер: AD8FD9",
     type: "Смешанное",
     equation: String.raw`4\cdot16^{\sin^2 x}-6\cdot4^{\cos 2x}=29`,
     interval: String.raw`[\frac{3\pi}{2};3\pi]`,
@@ -322,6 +326,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 5, // A6BC58
+    source: "Источник: Открытый банк ФИПИ. Номер: A6BC58",
     type: "Смешанное",
     equation: String.raw`\frac{4^{\sin 2x}-2^{2\sqrt{3}\sin x}}{\sqrt{7\sin x}}=0`,
     interval: String.raw`[-\frac{13\pi}{2};-5\pi]`,
@@ -389,6 +394,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 6, // B2FAAF
+    source: "Источник: Открытый банк ФИПИ. Номер: B2FAAF",
     type: "Логарифмическое",
     equation: String.raw`\frac{\log_2^2(\sin x)+\log_2(\sin x)}{2\cos x-\sqrt{3}}=0`,
     interval: String.raw`[\frac{\pi}{2};2\pi]`,
@@ -465,6 +471,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 7, // F22045
+    source: "Источник: Открытый банк ФИПИ. Номер: F22045",
     type: "Показательное",
     equation: String.raw`8^x-3\cdot2^{x+2}+2^{5-x}=0`,
     interval: String.raw`[\log_4 5;\sqrt3]`,
@@ -542,6 +549,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 8, // 1CAE46
+    source: "Источник: Открытый банк ФИПИ. Номер: 1CAE46",
     type: "Смешанное",
     equation: String.raw`16^{\sin x}+16^{\sin(x+\pi)}=\frac{17}{4}`,
     interval: String.raw`[\frac{3\pi}{2};3\pi]`,
@@ -629,6 +637,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 9, // A1A34D
+    source: "Источник: Открытый банк ФИПИ. Номер: A1A34D",
     type: "Тригонометрическое",
     equation: String.raw`\sin 2x+\sqrt{2}\cos(x+\pi)=0`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -708,6 +717,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 10, // 0448F1
+    source: "Источник: Открытый банк ФИПИ. Номер: 0448F1",
     type: "Тригонометрическое",
     equation: String.raw`\cos 2x+\cos(-x)=0`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
@@ -783,6 +793,7 @@ export const MATH_EQUATION_BANK = [
   },
   {
     id: 11, // 5c5cF2
+    source: "Источник: Открытый банк ФИПИ. Номер: 5c5cF2",
     type: "Тригонометрическое",
     equation: String.raw`2\sin(x-\frac{\pi}{4})+2\sqrt{2}\cos(\frac{\pi}{2}+x)=0`,
     interval: String.raw`[-4\pi;-\frac{5\pi}{2}]`,
@@ -840,6 +851,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 12, // 913eF3
+    source: "Источник: Открытый банк ФИПИ. Номер: 913eF3",
     type: "Тригонометрическое",
     equation: String.raw`\sin 2x+2\sqrt2\cos(x-\frac{\pi}{4})+1=0`,
     interval: String.raw`[-\frac{15\pi}{2};-6\pi]`,
@@ -917,6 +929,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 13, // EE74FD
+    source: "Источник: Открытый банк ФИПИ. Номер: EE74FD",
     type: "Показательное",
     equation: String.raw`8^x-9\cdot2^{x+1}+2^{5-x}=0`,
     interval: String.raw`[\log_5 2;\log_5 20]`,
@@ -1005,6 +1018,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 14, // 6671FD
+    source: "Источник: Открытый банк ФИПИ. Номер: 6671FD",
     type: "Тригонометрическое",
     equation: String.raw`2\sin(x+\frac{\pi}{6})-2\sqrt3\cos^2x=\cos x-2\sqrt3`,
     interval: String.raw`[-\frac{5\pi}{2};-\pi]`,
@@ -1103,6 +1117,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 15, // 8413F6
+    source: "Источник: Открытый банк ФИПИ. Номер: 8413F6",
     type: "Тригонометрическое",
     equation: String.raw`\cos 2x+\sqrt3\sin(\frac{\pi}{2}+x)+1=0`,
     interval: String.raw`[-3\pi;-\frac{3\pi}{2}]`,
@@ -1183,6 +1198,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 16, // 54D407
+    source: "Источник: Открытый банк ФИПИ. Номер: 54D407",
     type: "Смешанное",
     equation: String.raw`16^{\sin x}-6\cdot4^{\sin x}+8=0`,
     interval: String.raw`[-5\pi;-\frac{7\pi}{2}]`,
@@ -1273,6 +1289,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 17, // 3BB500
+    source: "Источник: Открытый банк ФИПИ. Номер: 3BB500",
     type: "Тригонометрическое",
     equation: String.raw`2\sin^2(\frac{\pi}{2}-x)+\sin 2x=0`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -1345,6 +1362,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 18, // 712A7B
+    source: "Источник: Открытый банк ФИПИ. Номер: 712A7B",
     type: "Тригонометрическое",
     equation: String.raw`\sqrt2\sin(x+\frac{\pi}{4})+2\sin^2x=\sin x+2`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -1430,6 +1448,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 19, // 209e7e
+    source: "Источник: Открытый банк ФИПИ. Номер: 209e7e",
     type: "Тригонометрическое",
     equation: String.raw`2\cos x-2\sqrt3\cos(-x)-4\sin^2x=\sqrt3-4`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -1535,6 +1554,7 @@ export const MATH_EQUATION_BANK = [
 
   {
     id: 20, // D1D574
+    source: "Источник: Открытый банк ФИПИ. Номер: D1D574",
     type: "Показательное",
     equation: String.raw`27^x-4\cdot3^{x+2}+3^{5-x}=0`,
     interval: String.raw`[\log_7 4;\log_7 16]`,
@@ -1638,6 +1658,7 @@ export const MATH_EQUATION_BANK = [
   },
   {
     id: 21, // 5AC7DD
+    source: "Источник: Открытый банк ФИПИ. Номер: 5AC7DD",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos(x-\frac{\pi}{4})-2\sqrt2\sin(\frac{\pi}{2}+x)=0`,
     interval: String.raw`[-\frac{17\pi}{2};-7\pi]`,
@@ -1691,6 +1712,7 @@ x=\frac{\pi}{4}+\pi k,\quad k\in\mathbb Z
 
   {
     id: 22, // C4507A
+    source: "Источник: Открытый банк ФИПИ. Номер: C4507A",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^3x=\sqrt2\cos^2x+2\sin x`,
     interval: String.raw`[-4\pi;-\frac{5\pi}{2}]`,
@@ -1764,6 +1786,7 @@ x=\frac{7\pi}{4}+2\pi k
 
   {
     id: 23, // 92FD74
+    source: "Источник: Открытый банк ФИПИ. Номер: 92FD74",
     type: 'Смешанное',
     equation: String.raw`\log_9(3^{2x}+5\sqrt2\sin x-6\cos^2x-2)=x`,
     interval: String.raw`[-2\pi;-\frac{\pi}{2}]`,
@@ -1840,6 +1863,7 @@ x=\frac{3\pi}{4}+2\pi k
 
   {
     id: 24, // 2D54B0
+    source: "Источник: Открытый банк ФИПИ. Номер: 2D54B0",
     type: 'Тригонометрическое',
     equation: String.raw`\cos 2x-3\sin(-x)-2=0`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -1916,6 +1940,7 @@ x=\frac{\pi}{2}+2\pi k
 
   {
     id: 25, // 2247B7
+    source: "Источник: Открытый банк ФИПИ. Номер: 2247B7",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(x+\frac{\pi}{3})+\cos 2x=\sqrt3\cos x+1`,
     interval: String.raw`[-3\pi;-\frac{3\pi}{2}]`,
@@ -1977,6 +2002,7 @@ x=\frac{5\pi}{6}+2\pi k
 
   {
     id: 26, // DCD2BC
+    source: "Источник: Открытый банк ФИПИ. Номер: DCD2BC",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos x-\sqrt3\sin^2x=2\cos^3x`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
@@ -2054,6 +2080,7 @@ x=\pm\frac{\pi}{6}+2\pi k
 
   {
     id: 27, // 9B4DBD
+    source: "Источник: Открытый банк ФИПИ. Номер: 9B4DBD",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(x+\frac{\pi}{3})+2\sin(\pi+x)=0`,
     interval: String.raw`[5\pi;\frac{13\pi}{2}]`,
@@ -2108,6 +2135,7 @@ x=\frac{\pi}{3}+\pi k,\quad k\in\mathbb Z
 
   {
     id: 28, // 6CEDB3
+    source: "Источник: Открытый банк ФИПИ. Номер: 6CEDB3",
     type: 'Тригонометрическое',
     equation: String.raw`\sin x\cdot\cos 2x+\sqrt2\cos^2x+\sin x=0`,
     interval: String.raw`[\frac{3\pi}{2};3\pi]`,
@@ -2178,6 +2206,7 @@ x=\frac{7\pi}{4}+2\pi k
 
   {
     id: 29, // B8F61F
+    source: "Источник: Открытый банк ФИПИ. Номер: B8F61F",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(2x+\frac{\pi}{6})-\cos x=\sqrt3\sin2x-1`,
     interval: String.raw`[\frac{5\pi}{2};4\pi]`,
@@ -2250,6 +2279,7 @@ x=\pm\frac{\pi}{3}+2\pi k
 
   {
     id: 30, // 2CCC19
+    source: "Источник: Открытый банк ФИПИ. Номер: 2CCC19",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^2x+\sqrt2\sin(2\pi-x)+\sqrt3\sin2x=\sqrt6\cos x`,
     interval: String.raw`[-\pi;\frac{\pi}{2}]`,
@@ -2342,6 +2372,7 @@ x=-\frac{\pi}{3}+\pi k
   },
   {
     id: 31, // 53A21E
+    source: "Источник: Открытый банк ФИПИ. Номер: 53A21E",
     type: 'Смешанное',
     equation: String.raw`(\frac{1}{49})^{\sin(x+\pi)}=7^{2\sqrt3\sin(\frac{\pi}{2}-x)}`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -2389,6 +2420,7 @@ x=\frac{\pi}{3}+\pi k
 
   {
     id: 32, // 9BA813
+    source: "Источник: Открытый банк ФИПИ. Номер: 9BA813",
     type: 'Тригонометрическое',
     equation: String.raw`\sin x+2\sin(2x+\frac{\pi}{6})=\sqrt3\sin2x+1`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
@@ -2449,6 +2481,7 @@ x=\frac{5\pi}{6}+2\pi k
 
   {
     id: 33, // E6F116
+    source: "Источник: Открытый банк ФИПИ. Номер: E6F116",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos^3x-\cos^2x+2\cos x-1=0`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -2501,6 +2534,7 @@ x=\pm\frac{\pi}{3}+2\pi k
 
   {
     id: 34, // 685C13
+    source: "Источник: Открытый банк ФИПИ. Номер: 685C13",
     type: 'Тригонометрическое',
     equation: String.raw`\cos 2x-\sqrt2\sin(x+\pi)-1=0`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
@@ -2558,6 +2592,7 @@ x=\frac{3\pi}{4}+2\pi k
 
   {
     id: 35, // 350814
+    source: "Источник: Открытый банк ФИПИ. Номер: 350814",
     type: 'Тригонометрическое',
     equation: String.raw`4\cos(x+\frac{\pi}{4})+2\sqrt2\cos(\pi-x)=2`,
     interval: String.raw`[\frac{17\pi}{2};10\pi]`,
@@ -2612,6 +2647,7 @@ x=\frac{7\pi}{4}+2\pi k
 
   {
     id: 36, // 34BB16
+    source: "Источник: Открытый банк ФИПИ. Номер: 34BB16",
     type: 'Тригонометрическое',
     equation: String.raw`2+2\cos(\pi-2x)+\sqrt8\sin x=\sqrt6+\sqrt{12}\sin x`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -2655,6 +2691,7 @@ x=\frac{\pi}{3}+2\pi k,\ \frac{2\pi}{3}+2\pi k,\ \frac{5\pi}{4}+2\pi k,\ \frac{7
 
   {
     id: 37, // 889715
+    source: "Источник: Открытый банк ФИПИ. Номер: 889715",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(x+\frac{\pi}{6})-2\sqrt3\sin(\pi-x)=0`,
     interval: String.raw`[7\pi;\frac{17\pi}{2}]`,
@@ -2704,6 +2741,7 @@ x=\frac{\pi}{6}+\pi k
 
   {
     id: 38, // 0BD320
+    source: "Источник: Открытый банк ФИПИ. Номер: 0BD320",
     type: 'Показательное',
     equation: String.raw`27^x-28\cdot3^{x+1}+3^{5-x}=0`,
     interval: String.raw`[\sqrt3;\log_2 5]`,
@@ -2784,6 +2822,7 @@ t=9\quad\text{или}\quad t=\sqrt3
 
   {
     id: 39, // 015B20
+    source: "Источник: Открытый банк ФИПИ. Номер: 015B20",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos^3x+\sqrt2\sin^2x=2\cos x`,
     interval: String.raw`[\frac{5\pi}{2};4\pi]`,
@@ -2843,6 +2882,7 @@ x=\pm\frac{\pi}{4}+2\pi k
 
   {
     id: 40, // 1D3525
+    source: "Источник: Открытый банк ФИПИ. Номер: 1D3525",
     type: 'Тригонометрическое',
     equation: String.raw`\sin2x+2\sin(-x)+\cos(-x)-1=0`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -2916,6 +2956,7 @@ x=\frac{11\pi}{6}+2\pi k
   },
   {
     id: 41, // E4EA28
+    source: "Источник: Открытый банк ФИПИ. Номер: E4EA28",
     type: 'Тригонометрическое',
     equation: String.raw`\sqrt3\tan^2x-4\tan x+\sqrt3=0`,
     interval: String.raw`[\pi;\frac{5\pi}{2}]`,
@@ -2979,6 +3020,7 @@ x=\frac{7\pi}{6};
 
   {
     id: 42, // 89582D
+    source: "Источник: Открытый банк ФИПИ. Номер: 89582D",
     type: 'Тригонометрическое',
     equation: String.raw`4\cos(x-\frac{\pi}{4})+2\sqrt2\sin(\frac{3\pi}{2}-x)=\sqrt6`,
     interval: String.raw`[4\pi;\frac{11\pi}{2}]`,
@@ -3033,6 +3075,7 @@ x=\frac{2\pi}{3}+2\pi k
 
   {
     id: 43, // F438D2
+    source: "Источник: Открытый банк ФИПИ. Номер: F438D2",
     type: 'Смешанное',
     equation: String.raw`16^{\cos x}+16^{\cos(\pi-x)}=\frac{17}{4}`,
     interval: String.raw`[\pi;\frac{5\pi}{2}]`,
@@ -3117,6 +3160,7 @@ x=\pm\frac{2\pi}{3}+2\pi k
 
   {
     id: 44, // 24AAD1
+    source: "Источник: Открытый банк ФИПИ. Номер: 24AAD1",
     type: 'Тригонометрическое',
     equation: String.raw`\cos 2x+\sqrt2\cos(x+\pi)+1=0`,
     interval: String.raw`[-4\pi;-\frac{5\pi}{2}]`,
@@ -3179,6 +3223,7 @@ x=\pm\frac{\pi}{4}+2\pi k
 
   {
     id: 45, // 858BD4
+    source: "Источник: Открытый банк ФИПИ. Номер: 858BD4",
     type: 'Тригонометрическое',
     equation: String.raw`\cos x\cdot\cos 2x=\sqrt2\sin^2x+\cos x`,
     interval: String.raw`[-\frac{5\pi}{2};-\pi]`,
@@ -3250,6 +3295,7 @@ x=\frac{5\pi}{4}+2\pi k
 
   {
     id: 46, // 8EB2DA
+    source: "Источник: Открытый банк ФИПИ. Номер: 8EB2DA",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^2(\frac{3\pi}{2}+x)+\cos(\pi-x)=0`,
     interval: String.raw`[-2\pi;-\frac{\pi}{2}]`,
@@ -3306,6 +3352,7 @@ x=\pm\frac{\pi}{3}+2\pi k
 
   {
     id: 47, // 0AD550
+    source: "Источник: Открытый банк ФИПИ. Номер: 0AD550",
     type: 'Тригонометрическое',
     equation: String.raw`\cos 2x-\sqrt2\cos(\frac{3\pi}{2}+x)-1=0`,
     interval: String.raw`[\frac{3\pi}{2};3\pi]`,
@@ -3374,6 +3421,7 @@ x=\frac{7\pi}{4}+2\pi k
 
   {
     id: 48, // 74C1A9
+    source: "Источник: Открытый банк ФИПИ. Номер: 74C1A9",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos^3x+\sqrt3\cos^2x+2\cos x+\sqrt3=0`,
     interval: String.raw`[-2\pi;-\frac{\pi}{2}]`,
@@ -3429,6 +3477,7 @@ x=\frac{7\pi}{6}+2\pi k
 
   {
     id: 49, // 9D14AA
+    source: "Источник: Открытый банк ФИПИ. Номер: 9D14AA",
     type: 'Тригонометрическое',
     equation: String.raw`\sin 2x-\sin(-x)+2\cos(-x)+1=0`,
     interval: String.raw`[\frac{3\pi}{2};3\pi]`,
@@ -3503,6 +3552,7 @@ x=\frac{3\pi}{2}+2\pi k
 
   {
     id: 50, // 30EEA9
+    source: "Источник: Открытый банк ФИПИ. Номер: 30EEA9",
     type: 'Тригонометрическое',
     equation: String.raw`2\sqrt3\sin^2(x+\frac{3\pi}{2})+\sin2x=0`,
     interval: String.raw`[-4\pi;-\frac{5\pi}{2}]`,
@@ -3568,6 +3618,7 @@ x=-\frac{\pi}{3}+\pi k
   },
   {
     id: 51, // 0000C3
+    source: "Источник: Открытый банк ФИПИ. Номер: 0000C3",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin x\cos^2x+\sqrt3=\sqrt3\sin^2x`,
     interval: String.raw`[\frac{7\pi}{2};5\pi]`,
@@ -3637,6 +3688,7 @@ x=\frac{5\pi}{3}+2\pi k
 
   {
     id: 52, // 9FB1CA
+    source: "Источник: Открытый банк ФИПИ. Номер: 9FB1CA",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^2x\cos x+\sqrt2\cos^2x=\sqrt2`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
@@ -3698,6 +3750,7 @@ x=\pm\frac{\pi}{4}+2\pi k
 
   {
     id: 53, // E0B0CA
+    source: "Источник: Открытый банк ФИПИ. Номер: E0B0CA",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos^2x+3\sin(x+\pi)-3=0`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -3764,6 +3817,7 @@ x=\frac{3\pi}{2}+2\pi k
 
   {
     id: 54, // 34CAC3
+    source: "Источник: Открытый банк ФИПИ. Номер: 34CAC3",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^2x+\cos(-x)-1=0`,
     interval: String.raw`[-\frac{9\pi}{2};-3\pi]`,
@@ -3828,6 +3882,7 @@ x=2\pi k
 
   {
     id: 55, // 46249A
+    source: "Источник: Открытый банк ФИПИ. Номер: 46249A",
     type: 'Тригонометрическое',
     equation: String.raw`2\cos^2x+3\sin(-x)-3=0`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -3892,6 +3947,7 @@ x=\frac{3\pi}{2}+2\pi k
 
   {
     id: 56, // A67297
+    source: "Источник: Открытый банк ФИПИ. Номер: A67297",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin x+2\sqrt3\sin(-x)-4\cos^2x=\sqrt3-4`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -3968,6 +4024,7 @@ x=\frac{11\pi}{6}+2\pi k
 
   {
     id: 57, // F98B9E
+    source: "Источник: Открытый банк ФИПИ. Номер: F98B9E",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(x-\frac{\pi}{6})-2\sqrt3\cos(\frac{\pi}{2}-x)=0`,
     interval: String.raw`[-6\pi;-\frac{9\pi}{2}]`,
@@ -4018,6 +4075,7 @@ x=-\frac{\pi}{6}+\pi k
 
   {
     id: 58, // 0C47ED
+    source: "Источник: Открытый банк ФИПИ. Номер: 0C47ED",
     type: 'Смешанное',
     equation: String.raw`9\cdot81^{\cos^2x}-28\cdot9^{\cos^2x}+3=0`,
     interval: String.raw`[\frac{5\pi}{2};4\pi]`,
@@ -4100,6 +4158,7 @@ x=\frac{\pi}{4}+\frac{\pi k}{2}
 
   {
     id: 59, // 72Beec
+    source: "Источник: Открытый банк ФИПИ. Номер: 72Beec",
     type: 'Тригонометрическое',
     equation: String.raw`2-2\cos(\pi-2x)+\sqrt8\cos x=\sqrt6+\sqrt{12}\cos x`,
     interval: String.raw`[3\pi;\frac{9\pi}{2}]`,
@@ -4143,6 +4202,7 @@ x=\pm\frac{\pi}{6}+2\pi k,\quad x=\pm\frac{3\pi}{4}+2\pi k
 
   {
     id: 60, // 8A88E1
+    source: "Источник: Открытый банк ФИПИ. Номер: 8A88E1",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin^2x+\sqrt2\sin(x+\frac{\pi}{4})=\cos x`,
     interval: String.raw`[-2\pi;-\frac{\pi}{2}]`,
@@ -4217,6 +4277,7 @@ x=\frac{11\pi}{6}+2\pi k
   },
   {
     id: 61, // 4FF160
+    source: "Источник: Открытый банк ФИПИ. Номер: 4FF160",
     type: 'Смешанное',
     equation: String.raw`49^{\sin x}=\left(\frac17\right)^{-\sqrt2\sin 2x}`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
@@ -4277,6 +4338,7 @@ x=\pm\frac{\pi}{4}+2\pi k
 
   {
     id: 62, // 78516C
+    source: "Источник: Открытый банк ФИПИ. Номер: 78516C",
     type: 'Тригонометрическое',
     equation: String.raw`1-\cos 2x+\sqrt2\sin x=\sqrt2-2\sin(x+\pi)`,
     interval: String.raw`[-3\pi;-\frac{3\pi}{2}]`,
@@ -4346,6 +4408,7 @@ x=\frac{5\pi}{4}+2\pi k
 
   {
     id: 63, // D7FC6F
+    source: "Источник: Открытый банк ФИПИ. Номер: D7FC6F",
     type: 'Тригонометрическое',
     equation: String.raw`2\sin(x+\frac{\pi}{3})-\sqrt3\cos 2x=\sin x+\sqrt3`,
     interval: String.raw`[-2\pi;-\frac{\pi}{2}]`,
@@ -4416,6 +4479,7 @@ x=\pm\frac{\pi}{3}+2\pi k
 
   {
     id: 64, // C19C6E
+    source: "Источник: Открытый банк ФИПИ. Номер: C19C6E",
     type: 'Тригонометрическое',
     equation: String.raw`\cos^2x+\sin^2(x-\frac{\pi}{4})=\frac12`,
     interval: String.raw`[5\pi;6\pi]`,
@@ -4496,6 +4560,7 @@ x=\frac{\pi}{2}+\pi k
 
   {
     id: 65, // 4EFD3D
+    source: "Источник: Открытый банк ФИПИ. Номер: 4EFD3D",
     type: 'Тригонометрическое',
     equation: String.raw`\sin 2x+\sqrt2\sin(x+\pi)=0`,
     interval: String.raw`[-4\pi;-\frac{5\pi}{2}]`,
@@ -4556,6 +4621,7 @@ x=\pm\frac{\pi}{4}+2\pi k
 
   {
     id: 66, // 716236
+    source: "Источник: Открытый банк ФИПИ. Номер: 716236",
     type: 'Тригонометрическое',
     equation: String.raw`1-\cos 2x+\sqrt3\sin x=\sqrt3-2\sin(x-\pi)`,
     interval: String.raw`[-5\pi;-\frac{7\pi}{2}]`,

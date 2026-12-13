@@ -33,9 +33,10 @@ import { EASE, DURATION } from "../theme/theme";
 import BackToTop from "../components/BackToTop";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import SizeSlider from "../components/SizeSlider";
+import Slider from "../components/Slider";
 import TheoryCard from "../components/TheoryCard";
 import MathText from "../components/MathText";
+import MathCheckingStatus from "../components/MathCheckingStatus";
 import MarkdownText from "../components/MarkdownText";
 import Modal from "../components/Modal";
 import { useAlert } from "../components/Alert";
@@ -237,13 +238,13 @@ const BOARD_FORMULA_SEARCH_TERMS = [
 // makes the variant picker slower as the bank grows.
 const BANK_SEARCH_INDEX = BANK.map((variant) => ({
   variant,
-  text: `${variant.id} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""} ${variant.reference || ""}`
+  text: `${variant.id} ${variant.source || ""} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""} ${variant.reference || ""}`
     .toLowerCase()
     .replace(/\\(?:sin|cos|tan|cot|log|ln|sqrt|pi|frac|cdot|times|neq|leq|geq|in|mathbb|left|right)\b/g, (command) => command.slice(1))
     .replace(/[{}\\^_$=()[\],.;:+*]/g, " ")
     .replace(/\s+/g, " ")
     .trim(),
-  fuzzyText: `${variant.id} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""}`
+  fuzzyText: `${variant.id} ${variant.source || ""} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""}`
     .toLowerCase()
     .replace(/\\/g, " ")
     .replace(/[{}^_$=()[\],.;:+*]/g, " ")
@@ -268,12 +269,8 @@ const EAGERNESS_OPTIONS = [
   { id: 1, label: "Обычно", hint: "Ошибки, которые сломали шаг." },
   { id: 2, label: "Строго", hint: "Придираюсь к каждой неточности." },
 ];
-const AUTO_PAUSE = 5000;
-const AUTO_COOLDOWN = 25000;
-const AUTO_LIMIT = 2;
-const AUTO_MIN_QUOTA = 3;
-const AUTOCHECK_KEY = "zubrilka:math:autocheck";
 const EAGERNESS_KEY = "zubrilka:math:eagerness";
+const YASHCHENKO_PHOTOS_KEY = "zubrilka:math:yashchenko-photos";
 const BARSIDE_KEY = "zubrilka:math:barside";
 const VARIANT_COLUMNS_KEY = "zubrilka:math:variant-columns";
 const VARIANT_MIN_CARD_WIDTH = 300;
@@ -403,7 +400,7 @@ function SettingRange({ label, value, min, max, step, onChange, t }) {
   return (
     <div style={{ color: t.sub, fontSize: 13, marginBottom: 6 }}>
       <div>{label}</div>
-      <SizeSlider options={options} value={value} onChange={onChange} t={t} stream={false} compact hideTicks animateValue={false} valueWidth={66} />
+      <Slider options={options} value={value} onChange={onChange} t={t} stream={false} compact hideTicks animateValue={false} valueWidth={66} />
     </div>
   );
 }
@@ -438,7 +435,7 @@ export default function MathEquationsTrainer() {
   const [formulaQuery, setFormulaQuery] = useState("");
   const [quota, setQuota] = useState(() => aiRemainingToday());
   const [hasKey, setHasKey] = useState(() => Boolean(getApiKey().trim()));
-  const [autoCheck, setAutoCheck] = useState(() => localStorage.getItem(AUTOCHECK_KEY) !== "0");
+  const [showYashchenkoPhotos, setShowYashchenkoPhotos] = useState(() => localStorage.getItem(YASHCHENKO_PHOTOS_KEY) !== "0");
   const [eagerness, setEagerness] = useState(() => {
     const v = Number(localStorage.getItem(EAGERNESS_KEY));
     return v === 0 || v === 1 || v === 2 ? v : 1;
@@ -486,11 +483,8 @@ export default function MathEquationsTrainer() {
   const boardDirtyRef = useRef(false);
   const lastReportRef = useRef(null);
   const photoInput = useRef(null);
-  const idleRef = useRef(null);
   const abortRef = useRef(null);
   const checkingRef = useRef(false);
-  const autoCountRef = useRef(0);
-  const lastCheckRef = useRef(0);
 
   useEffect(() => {
     if (!thicknessOpen) return undefined;
@@ -507,14 +501,12 @@ export default function MathEquationsTrainer() {
   const itemRef = useRef(item);
   const photoRef = useRef(photo);
   const eagernessRef = useRef(eagerness);
-  const autoCheckRef = useRef(autoCheck);
   const resultRef = useRef(result);
   const boardOpenRef = useRef(boardOpen);
   useEffect(() => {
     itemRef.current = item;
     photoRef.current = photo;
     eagernessRef.current = eagerness;
-    autoCheckRef.current = autoCheck;
     resultRef.current = result;
     boardOpenRef.current = boardOpen;
   });
@@ -553,12 +545,12 @@ export default function MathEquationsTrainer() {
   }, [tab]);
 
   useEffect(() => {
-    localStorage.setItem(AUTOCHECK_KEY, autoCheck ? "1" : "0");
-  }, [autoCheck]);
-
-  useEffect(() => {
     localStorage.setItem(EAGERNESS_KEY, String(eagerness));
   }, [eagerness]);
+
+  useEffect(() => {
+    localStorage.setItem(YASHCHENKO_PHOTOS_KEY, showYashchenkoPhotos ? "1" : "0");
+  }, [showYashchenkoPhotos]);
 
   useEffect(() => {
     localStorage.setItem(BARSIDE_KEY, barSide);
@@ -642,12 +634,10 @@ export default function MathEquationsTrainer() {
   }, [boardOpen]);
 
   useEffect(() => () => {
-    clearTimeout(idleRef.current);
     abortRef.current?.abort();
   }, []);
 
   const cancelCheck = useCallback(() => {
-    clearTimeout(idleRef.current);
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -706,7 +696,6 @@ export default function MathEquationsTrainer() {
       abortRef.current?.abort();
       abortRef.current = null;
     }
-    clearTimeout(idleRef.current);
 
     const fromBoard = source === "board" || (!source && !photoRef.current);
     let image = "";
@@ -732,7 +721,6 @@ export default function MathEquationsTrainer() {
     const ab = new AbortController();
     abortRef.current = ab;
     checkingRef.current = true;
-    lastCheckRef.current = Date.now();
     setChecking(true);
     setBoardCheckActive(fromBoard);
     setError("");
@@ -761,7 +749,6 @@ export default function MathEquationsTrainer() {
         setSolved(saveMathSolved(auth.currentUser?.uid, current.id));
         saveMathSolvedCloud(current.id).catch((e) => console.warn("[math-solved] cloud save failed:", e?.message || e));
       }
-      if (!manual) autoCountRef.current += 1;
     } catch (e) {
       if (e?.name === "AbortError" || ab.signal.aborted) return;
       setError(e?.message || "Не удалось проверить решение.");
@@ -785,26 +772,6 @@ export default function MathEquationsTrainer() {
     saveMathCheckReport({ item: last.item, result: last.result, imageDataUrl: last.image })
       .catch((e) => console.warn("[math-check] report failed:", e?.message || e));
   }, []);
-
-  const scheduleAutoCheck = useCallback(() => {
-    clearTimeout(idleRef.current);
-    if (!autoCheckRef.current) return;
-    if (!getApiKey().trim()) return;
-    if (resultRef.current?.verdict === "correct") return;
-    if (autoCountRef.current >= AUTO_LIMIT) return;
-    if (checkingRef.current) return;
-    if (aiRemainingToday() <= AUTO_MIN_QUOTA) return;
-    idleRef.current = setTimeout(() => {
-      if (!boardOpenRef.current) return;
-      if (!autoCheckRef.current) return;
-      if (!getApiKey().trim()) return;
-      if (resultRef.current?.verdict === "correct") return;
-      if (autoCountRef.current >= AUTO_LIMIT) return;
-      if (aiRemainingToday() <= AUTO_MIN_QUOTA) return;
-      if (Date.now() - lastCheckRef.current < AUTO_COOLDOWN) return;
-      runCheck(false, "board");
-    }, AUTO_PAUSE);
-  }, [runCheck]);
 
   const onPhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -849,7 +816,6 @@ export default function MathEquationsTrainer() {
     setBoardLoading(false);
     setResult(null);
     setError("");
-    clearTimeout(idleRef.current);
   };
 
   const clearBoard = () => {
@@ -883,7 +849,6 @@ export default function MathEquationsTrainer() {
 
   const handleStrokeEnd = () => {
     setBoardHasInk(true);
-    if (boardOpenRef.current) scheduleAutoCheck();
   };
 
   const switchItem = useCallback((next) => {
@@ -893,8 +858,6 @@ export default function MathEquationsTrainer() {
     setBoardLoading(false);
     persistBoardNow();
     cancelCheck();
-    autoCountRef.current = 0;
-    lastCheckRef.current = 0;
     setPhoto("");
     setResult(null);
     setError("");
@@ -972,7 +935,7 @@ export default function MathEquationsTrainer() {
   const ink = (inks[inkIdx] || inks[0]).c;
   const paper = t.bg;
   // Баблы появляются только там, где ошибку реально видно — на доске с подсветкой.
-  const boardErrors = boardOpen && result?.source === "board" && shouldShowHint(result)
+  const boardErrors = boardOpen && result?.source === "board" && result?.verdict === "critical"
     ? (result.errors || [])
         .filter((e) => e.bbox && (e.hint || e.step))
         .map((e) => {
@@ -987,7 +950,7 @@ export default function MathEquationsTrainer() {
         })
     : [];
   const boardBubble = boardErrors.length > 0;
-  const showResultPanel = Boolean(result) && !boardBubble && (result.verdict !== "critical" || shouldShowHint(result));
+  const showResultPanel = Boolean(result) && !boardBubble;
   const gridColor = theme === "dark" ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.07)";
   const vertical = barSide === "left" || barSide === "right";
   const toolGroupStyle = {
@@ -1061,7 +1024,7 @@ export default function MathEquationsTrainer() {
         <div style={{ color: t.sub, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>УРАВНЕНИЕ №{item.id}</div>
         {item.type ? <span style={typeChip}>{item.type}</span> : null}
         {solved[item.id] ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: t.success, fontSize: 11, fontWeight: 700 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, background: t.successTint, color: t.success, fontSize: 11, fontWeight: 800 }}>
             <CheckCircle2 size={14} /> Решено
           </span>
         ) : showInProgress && (attempted[item.id] || boardHasInk) ? (
@@ -1080,12 +1043,13 @@ export default function MathEquationsTrainer() {
           <MathText as="div" text={`$${item.interval}$`} style={{ flex: 1, minWidth: 0, fontSize: size, fontWeight: 600, overflowX: "auto", overflowY: "hidden" }} />
         </div>
       ) : null}
+      {item.source ? <div style={{ marginTop: 6, color: t.sub, fontSize: 11 }}>{item.source}</div> : null}
     </>
   );
 
   const renderResult = () => {
     if (checking || !result) return null;
-    if (shouldShowHint(result) && !boardBubble) {
+    if (result.verdict === "critical" && !boardBubble) {
       const errors = result.errors?.length ? result.errors : [result];
       return (
         <div style={{ padding: "14px 16px", borderRadius: 16, border: `1px solid ${t.danger}`, background: t.dangerTint }}>
@@ -1357,6 +1321,7 @@ export default function MathEquationsTrainer() {
         loading={boardLoading}
         tool={handTool ? "hand" : "pen"}
         color={ink}
+        theme={theme}
         paper={paper}
         grid={gridOn}
         gridStyle={gridStyle}
@@ -1367,6 +1332,7 @@ export default function MathEquationsTrainer() {
         readPressure={readPressure}
         penSmoothing={penSmoothing}
         errorBoxes={boardErrors}
+        showYashchenkoPhotos={showYashchenkoPhotos}
         onErrorDismiss={dismissCheck}
         lockSnapshot={boardCheckActive}
         onInk={() => {
@@ -1443,7 +1409,7 @@ export default function MathEquationsTrainer() {
             </button>
           )}
           {error && <div style={{ padding: "12px 14px", borderRadius: 14, border: `1px solid ${t.danger}`, background: t.dangerTint, color: t.text, fontSize: 13, lineHeight: 1.5 }}>{error}</div>}
-          {checking && <div style={{ padding: "10px 14px", borderRadius: 14, background: t.surface, color: t.sub, fontSize: 13 }}>Проверяю…</div>}
+          {checking && <MathCheckingStatus taskNumber={item?.id} style={{ padding: "10px 14px", borderRadius: 14, background: t.surface, color: t.sub, fontSize: 13 }} />}
           {renderResult()}
         </div>
       )}
@@ -1708,30 +1674,22 @@ export default function MathEquationsTrainer() {
       {boardOverlay}
 
       <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Настройки" maxWidth={380} zIndex={600} maxHeight="80vh">
-        <div style={{ borderRadius: 18, border: `1px solid ${t.border}`, background: t.raised, overflow: "hidden" }}>
           <button
             type="button"
-            aria-expanded={autoCheck}
-            onClick={() => setAutoCheck((v) => !v)}
-            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", background: "none", border: "none", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
+            aria-pressed={showYashchenkoPhotos}
+            onClick={() => setShowYashchenkoPhotos((value) => !value)}
+            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0 0 12px", background: "none", border: "none", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
           >
             <span>
-              <span style={{ display: "block", color: t.text, fontSize: 15, fontWeight: 700 }}>Автопроверка</span>
-              <span style={{ display: "block", color: t.sub, fontSize: 12, marginTop: 2 }}>Доска: через 5 секунд после паузы</span>
+              <span style={{ display: "block", color: t.text, fontSize: 15, fontWeight: 700 }}>Проверка от Ященко</span>
+              <span style={{ display: "block", marginTop: 2, color: t.sub, fontSize: 12 }}>Включено — фото, выключено — эмодзи</span>
             </span>
-            <Switch on={autoCheck} />
+            <Switch on={showYashchenkoPhotos} />
           </button>
-
-          <div className={`accordion${autoCheck ? " open" : ""}`}>
-            <div className="accordion-inner">
-              <div style={{ padding: "4px 16px 4px" }}>
-                <div style={{ color: t.text, fontSize: 13, fontWeight: 700 }}>Строгость проверки</div>
-                <SizeSlider options={EAGERNESS_OPTIONS} value={eagerness} onChange={setEagerness} t={t} stream={false} />
-              </div>
-            </div>
+          <div style={{ padding: "4px 0 0" }}>
+            <div style={{ color: t.text, fontSize: 13, fontWeight: 700 }}>Строгость проверки</div>
+            <Slider options={EAGERNESS_OPTIONS} value={eagerness} onChange={setEagerness} t={t} stream={false} />
           </div>
-        </div>
-
         <div style={{ color: t.sub, fontSize: 12, marginTop: 12 }}>ИИ-проверок осталось сегодня: {quota}</div>
         <div style={{ marginTop: 18, borderTop: `1px solid ${t.border}`, paddingTop: 16 }}>
           <div style={{ color: t.text, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>Перо</div>

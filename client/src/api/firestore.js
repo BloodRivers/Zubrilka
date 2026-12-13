@@ -78,23 +78,24 @@ export async function saveMathCheckReport({ item, result, imageDataUrl }) {
   });
 }
 
-export async function getMathSolvedCloud() {
+export async function getMathSolvedCloud(namespace = "equation") {
   const userId = auth.currentUser?.uid;
   if (!userId) return {};
   const snap = await getDocs(collection(db, "users", userId, "math_solved"));
   const solved = {};
   snap.forEach((mark) => {
     if (!mark.data().solved) return;
-    const itemId = mark.id.startsWith("equation:") ? mark.id.slice("equation:".length) : null;
+    const prefix = `${namespace}:`;
+    const itemId = mark.id.startsWith(prefix) ? mark.id.slice(prefix.length) : null;
     if (itemId) solved[itemId] = 1;
   });
   return solved;
 }
 
-export async function saveMathSolvedCloud(itemId) {
+export async function saveMathSolvedCloud(itemId, namespace = "equation") {
   const userId = auth.currentUser?.uid;
   if (!userId || !itemId) return;
-  await setDoc(doc(db, "users", userId, "math_solved", `equation:${itemId}`), {
+  await setDoc(doc(db, "users", userId, "math_solved", `${namespace}:${itemId}`), {
     solved: true,
     updated_at: serverTimestamp(),
   });

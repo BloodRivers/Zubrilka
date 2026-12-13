@@ -6,7 +6,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 import { useAlert } from "../components/Alert";
 import Button from "../components/Button";
-import SizeSlider from "../components/SizeSlider";
+import Slider from "../components/Slider";
 import UseTextbook from "../components/UseTextbook";
 import Modal from "../components/Modal";
 import { plural } from "../utils";
@@ -510,7 +510,7 @@ export default function NewNote() {
       />
 
       <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "14px 4px 0" }}>Объём конспекта</div>
-      <SizeSlider
+      <Slider
         options={Object.entries(SUMMARY_SIZES).map(([id, s]) => ({ id, label: s.label, hint: s.hint }))}
         value={summarySize}
         onChange={setSummarySize}

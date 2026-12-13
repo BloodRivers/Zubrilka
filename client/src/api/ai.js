@@ -301,6 +301,16 @@ function finishReasonOf(data) {
   return choice?.finish_reason ?? choice?.finishReason ?? null;
 }
 
+function assistantText(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((part) => part?.type === "text" || part?.type === "output_text")
+    .map((part) => typeof part.text === "string" ? part.text : part.text?.value || "")
+    .join("\n")
+    .trim();
+}
+
 function abortError() {
   return Object.assign(new Error("Генерация отменена"), { name: "AbortError" });
 }
@@ -372,6 +382,8 @@ async function callPolza({
     baseBody.frequency_penalty = 0.5;
     baseBody.presence_penalty = 0.2;
   }
+  // Keep Qwen4 deep reasoning enabled; math-check allocates enough output for its final JSON too.
+  if (MODEL.startsWith("qwen/")) baseBody.reasoning_effort = "high";
   if (jsonMode) baseBody.response_format = { type: "json_object" };
 
   const pin = providerFor(MODEL);
@@ -430,8 +442,12 @@ async function callPolza({
           }
         }
 
-        let innerText = data?.choices?.[0]?.message?.content ?? "";
-        if (!String(innerText).trim()) throw new Error("Модель вернула пустой ответ");
+        let innerText = assistantText(data?.choices?.[0]?.message?.content);
+        if (!innerText) {
+          const e = new Error("Модель вернула только рассуждение без ответа. Повтори проверку или выбери Gemini.");
+          e.noRetry = true;
+          throw e;
+        }
         // Some providers mark a response as length-limited even when JSON payload is complete.
         // Accept complete JSON first; report truncation only when parsing actually fails.
         if (finishReasonOf(data) === "length" && jsonMode) {

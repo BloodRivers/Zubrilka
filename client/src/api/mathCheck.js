@@ -23,7 +23,7 @@ export async function checkEquationSolution({ item, imageDataUrl, eagerness = 1,
     "Проверь решение на изображении.",
   ].filter(Boolean).join("\n");
 
-  const ask = (extra = "", maxTokens = 5000) => aiJSON({
+  const ask = (extra = "", maxTokens = 12000) => aiJSON({
     name: "math-check",
     system: buildSystem(eagerness),
     prompt: extra ? `${prompt}\n\n${extra}` : prompt,
@@ -40,7 +40,7 @@ export async function checkEquationSolution({ item, imageDataUrl, eagerness = 1,
     if (!isTruncated(e)) throw e;
     // Ответ обрезан по лимиту длины — повторяем с коротким запросом и минимумом полей.
     console.warn("[math-check] ответ обрезан, повторяю короче");
-    raw = await ask("Ответь максимально коротко: только errors, step до 6 слов, hint до 10 слов, explain оставь пустым.", 5000);
+    raw = await ask("Ответь максимально коротко: только errors, step до 6 слов, hint до 10 слов, explain оставь пустым.", 12000);
   }
   // Модель иногда пишет формулы без $...$ — один повтор с напоминанием.
   if (hasBareLatex(hintedText(raw))) {

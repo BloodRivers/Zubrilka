@@ -47,12 +47,15 @@ function prepareStroke(s) {
   return entry;
 }
 
-function drawStroke(ctx, s) {
+function drawStroke(ctx, s, theme = "light") {
   const pts = s.points;
   if (!pts.length) return;
+  const rawColor = s.color || "#111111";
+  const isNeutralInk = /^#(?:0{6}|0a0a0a|111111|fff|ffffff|fafafa)$/i.test(rawColor);
+  const inkColor = isNeutralInk ? (theme === "dark" ? "#FAFAFA" : "#111111") : rawColor;
   ctx.globalCompositeOperation = s.eraser ? "destination-out" : "source-over";
-  ctx.strokeStyle = s.eraser ? "#000" : s.color;
-  ctx.fillStyle = s.eraser ? "#000" : s.color;
+  ctx.strokeStyle = s.eraser ? "#000" : inkColor;
+  ctx.fillStyle = s.eraser ? "#000" : inkColor;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (pts.length === 1) {
@@ -69,7 +72,7 @@ function drawStroke(ctx, s) {
   }
 }
 
-function visibleInkBounds(strokes, paper) {
+function visibleInkBounds(strokes, paper, theme) {
   const points = strokes.flatMap((s) => s.points.map((p) => ({ x: p.x, y: p.y, pad: s.width / 2 })));
   if (!points.length) return null;
   const rawMinX = Math.min(...points.map((p) => p.x - p.pad));
@@ -91,7 +94,7 @@ function visibleInkBounds(strokes, paper) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const stroke of strokes) {
-    drawStroke(ctx, stroke.eraser ? { ...stroke, eraser: false, color: paper } : stroke);
+    drawStroke(ctx, stroke.eraser ? { ...stroke, eraser: false, color: paper } : stroke, theme);
   }
   const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let minX = width, minY = height, maxX = -1, maxY = -1;
@@ -128,6 +131,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     active = true,
     tool = "pen",
     color = "#111111",
+    theme = "light",
     paper = "#fff",
     grid = false,
     gridStyle = "lines",
@@ -138,6 +142,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     readPressure = true,
     penSmoothing = 0,
     errorBoxes = [],
+    showYashchenkoPhotos = true,
     onErrorDismiss = null,
     lockSnapshot = false,
     loading = false,
@@ -147,6 +152,7 @@ const Whiteboard = forwardRef(function Whiteboard(
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const tailRef = useRef(null); // последнее звено живого штриха
+  const lastPenAt = useRef(-Infinity);
   const penCursorRef = useRef(null);
   const eraserCursorRef = useRef(null);
   const ctxRef = useRef(null);
@@ -236,12 +242,16 @@ const Whiteboard = forwardRef(function Whiteboard(
     for (const s of strokesRef.current) {
       const b = prepareStroke(s).bounds;
       if (b && (b.maxX < left || b.minX > right || b.maxY < top || b.minY > bottom)) continue;
-      drawStroke(ctx, s);
+      drawStroke(ctx, s, theme);
     }
     ctx.globalCompositeOperation = "source-over";
     setView((current) => current.scale === v.scale && current.tx === v.tx && current.ty === v.ty ? current : v);
     if (previous.scale !== v.scale) onView?.({ scale: v.scale });
   };
+
+  useEffect(() => {
+    redraw();
+  }, [theme]);
 
   // Не чаще одной перерисовки за кадр, сколько бы событий ни пришло.
   const requestRedraw = () => {
@@ -322,8 +332,16 @@ const Whiteboard = forwardRef(function Whiteboard(
     if (frameRef.current) redraw();
   };
 
+  // Сдвиг считаем от прошлого события, масштаб берём текущий: зум во время панорамы не теряется.
+  const panTo = (pan, x, y) => {
+    const v = viewRef.current;
+    previewView({ scale: v.scale, tx: v.tx + x - pan.x, ty: v.ty + y - pan.y });
+    pan.x = x;
+    pan.y = y;
+  };
+
   const finishPan = (pan, clientX, clientY) => {
-    if (pan) previewView({ scale: pan.scale, tx: pan.tx + clientX - pan.sx, ty: pan.ty + clientY - pan.sy });
+    if (pan) panTo(pan, clientX, clientY);
     commitView();
     panning.current = null;
   };
@@ -409,7 +427,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     const dpr = dprRef.current;
     const v = viewRef.current;
     ctx.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * v.tx, dpr * v.ty);
-    drawStroke(ctx, stroke);
+    drawStroke(ctx, stroke, theme);
     ctx.globalCompositeOperation = "source-over";
   };
 
@@ -511,7 +529,7 @@ const Whiteboard = forwardRef(function Whiteboard(
   const beginPan = (e) => {
     e.preventDefault();
     const point = clientToBoard(e.clientX, e.clientY);
-    panning.current = { id: e.pointerId, sx: point.x, sy: point.y, tx: viewRef.current.tx, ty: viewRef.current.ty, scale: viewRef.current.scale };
+    panning.current = { id: e.pointerId, x: point.x, y: point.y };
   };
 
   const beginStroke = (e) => {
@@ -543,7 +561,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     abortStroke();
     if (panning.current) {
       const panPointer = pointers.current.get(panning.current.id);
-      finishPan(panning.current, panPointer?.x ?? panning.current.sx, panPointer?.y ?? panning.current.sy);
+      finishPan(panning.current, panPointer?.x ?? panning.current.x, panPointer?.y ?? panning.current.y);
     }
     blockTouch.current = true;
     const [a, b] = touches;
@@ -615,14 +633,17 @@ const Whiteboard = forwardRef(function Whiteboard(
     const rect = wrapper.getBoundingClientRect();
     const scaleX = wrapper.offsetWidth / rect.width || 1;
     const scaleY = wrapper.offsetHeight / rect.height || 1;
-    if (penCursorRef.current) {
+    // После отрыва пера система может прислать «мышь» из другого места: кружок её не слушает.
+    if (e.pointerType === "pen") lastPenAt.current = e.timeStamp;
+    const moveCursor = e.pointerType !== "touch" && !isGhostMouse(e);
+    if (moveCursor && penCursorRef.current) {
       penCursorRef.current.style.left = `${e.clientX}px`;
       penCursorRef.current.style.top = `${e.clientY}px`;
       penCursorRef.current.style.width = `${strokeThickness * viewRef.current.scale / scaleX}px`;
       penCursorRef.current.style.height = `${strokeThickness * viewRef.current.scale / scaleY}px`;
       penCursorRef.current.style.visibility = !eraser && tool !== "hand" && !spaceRef.current ? "visible" : "hidden";
     }
-    if (eraserCursorRef.current) {
+    if (moveCursor && eraserCursorRef.current) {
       eraserCursorRef.current.style.left = `${e.clientX}px`;
       eraserCursorRef.current.style.top = `${e.clientY}px`;
       eraserCursorRef.current.style.width = `${eraserThickness * viewRef.current.scale / scaleX}px`;
@@ -665,7 +686,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     if (movingPan) {
       e.preventDefault();
       const point = boardPoint || clientToBoard(e.clientX, e.clientY);
-      previewView({ scale: p.scale, tx: p.tx + point.x - p.sx, ty: p.ty + point.y - p.sy });
+      panTo(p, point.x, point.y);
       return;
     }
     if (gesture.current) {
@@ -675,7 +696,15 @@ const Whiteboard = forwardRef(function Whiteboard(
 
   };
 
+  const isGhostMouse = (e) => e.pointerType === "mouse" && e.timeStamp - lastPenAt.current < 500;
+
+  const hideCursors = () => {
+    if (penCursorRef.current) penCursorRef.current.style.visibility = "hidden";
+    if (eraserCursorRef.current) eraserCursorRef.current.style.visibility = "hidden";
+  };
+
   const up = (e) => {
+    if (e.pointerType === "pen") lastPenAt.current = e.timeStamp;
     pointers.current.delete(e.pointerId);
     const touchLeft = [...pointers.current.values()].filter((p) => p.type === "touch").length;
 
@@ -724,7 +753,7 @@ const Whiteboard = forwardRef(function Whiteboard(
     /** Композит на фоне темы — иначе светлые штрихи на тёмной доске исчезнут в JPEG. */
     snapshot() {
       const strokes = strokesRef.current;
-      const ink = visibleInkBounds(strokes, paper);
+      const ink = visibleInkBounds(strokes, paper, theme);
       if (!ink) return null;
       const size = 1400;
       const pad = 56;
@@ -749,7 +778,7 @@ const Whiteboard = forwardRef(function Whiteboard(
       for (const stroke of strokes) {
         // Export onto opaque background: destination-out would become transparent,
         // then scaledImageDataUrl would composite those pixels as white.
-        drawStroke(ctx, stroke.eraser ? { ...stroke, eraser: false, color: paper } : stroke);
+        drawStroke(ctx, stroke.eraser ? { ...stroke, eraser: false, color: paper } : stroke, theme);
       }
       ctx.globalCompositeOperation = "source-over";
       return out;
@@ -802,18 +831,12 @@ const Whiteboard = forwardRef(function Whiteboard(
         height: Math.max(12, height + pad * 2),
       };
     });
-    // Окно ставим сбоку от всей записи, чтобы не закрывать решение.
-    // Границы записи — с последнего снимка проверки; новый штрих обновит их при следующей проверке.
-    const ink = snapshotBoundsRef.current;
-    const inkLeft = ink ? view.tx + ink.x * view.scale : Math.min(...rects.map((r) => r.left));
-    const inkRight = ink ? view.tx + (ink.x + ink.width) * view.scale : Math.max(...rects.map((r) => r.left + r.width));
-    const inkBottom = ink ? view.ty + (ink.y + ink.height) * view.scale : Math.max(...rects.map((r) => r.top + r.height));
     const gap = 12;
     const minBubble = Math.min(240, maxBubbleW);
-    const side = boardW - inkRight - gap >= minBubble ? "right"
-      : inkLeft - gap >= minBubble ? "left"
-        : "below";
     const active = rects.find((r) => r.key === activeError) || null;
+    const side = active && boardW - (active.left + active.width) - gap >= minBubble ? "right"
+      : active && active.left - gap >= minBubble ? "left"
+        : "below";
     const actionStyle = { padding: 0, border: 0, background: "none", color: "#555", fontFamily: "inherit", fontSize: 11, textDecoration: "underline", cursor: "pointer" };
 
     let bubble = null;
@@ -824,15 +847,15 @@ const Whiteboard = forwardRef(function Whiteboard(
       const fallback = { insane: "🤯", angry: "😠", mad: "😡" }[mood];
       const topClamped = Math.max(12, Math.min(top, boardH - 120));
       const belowLeft = Math.max(12, Math.min(left + width / 2 - 18, boardW - Math.min(maxBubbleW, 240)));
-      const bubbleTop = side === "below" ? Math.min(inkBottom + gap, boardH - 120) : topClamped;
+      const bubbleTop = side === "below" ? Math.min(top + active.height + gap, boardH - 120) : topClamped;
       const bubblePos = side === "right"
-        ? { left: inkRight + gap, top: bubbleTop }
+        ? { left: active.left + active.width + gap, top: bubbleTop }
         : side === "left"
-          ? { right: boardW - inkLeft + gap, top: bubbleTop }
+          ? { right: boardW - active.left + gap, top: bubbleTop }
           : { left: belowLeft, top: bubbleTop };
       const bubbleW = side === "below"
         ? Math.min(maxBubbleW, boardW - belowLeft - 12)
-        : Math.min(maxBubbleW, side === "right" ? boardW - inkRight - gap - 12 : inkLeft - gap - 12);
+        : Math.min(maxBubbleW, side === "right" ? boardW - active.left - active.width - gap - 12 : active.left - gap - 12);
 
       bubble = (
         <div style={{ position: "absolute", ...bubblePos, maxWidth: bubbleW, zIndex: 4, filter: "drop-shadow(0 8px 18px rgba(0,0,0,0.22))" }}>
@@ -847,13 +870,17 @@ const Whiteboard = forwardRef(function Whiteboard(
             </button>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
               <div style={{ position: "relative", width: 54, height: 54, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 10, overflow: "hidden", background: "#eee", fontSize: 30 }}>
-                <img
-                  src={face}
-                  alt="Ященко"
-                  onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling.style.display = "grid"; }}
-                  style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
-                />
-                <span aria-hidden="true" style={{ display: "none", width: "100%", height: "100%", placeItems: "center" }}>{fallback}</span>
+                {showYashchenkoPhotos ? (
+                  <>
+                    <img
+                      src={face}
+                      alt="Ященко"
+                      onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling.style.display = "grid"; }}
+                      style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                    <span aria-hidden="true" style={{ display: "none", width: "100%", height: "100%", placeItems: "center" }}>{fallback}</span>
+                  </>
+                ) : <span aria-hidden="true" style={{ display: "grid", width: "100%", height: "100%", placeItems: "center" }}>{fallback}</span>}
               </div>
               <div style={{ flex: 1, minWidth: 0, paddingRight: 26 }}>
                 <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#888" }}>ЯЩЕНКО</div>
@@ -966,7 +993,7 @@ const Whiteboard = forwardRef(function Whiteboard(
         onPointerUp={up}
         onPointerCancel={up}
         onLostPointerCapture={up}
-        onPointerLeave={(e) => { up(e); if (penCursorRef.current) penCursorRef.current.style.visibility = "hidden"; if (eraserCursorRef.current) eraserCursorRef.current.style.visibility = "hidden"; }}
+        onPointerLeave={(e) => { up(e); if (!isGhostMouse(e)) hideCursors(); }}
         onAuxClick={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", touchAction: "none", cursor, opacity: loading ? 0 : 1, transition: "opacity 320ms ease" }}

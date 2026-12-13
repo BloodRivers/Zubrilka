@@ -49,9 +49,9 @@ export async function getMathBoard(uid, boardId, legacyItemId = null) {
   });
 }
 
-export async function listMathBoardAttempts(uid) {
+export async function listMathBoardAttempts(uid, namespace = "equation") {
   const db = await open();
-  const prefix = `${uid || "anon"}:`;
+  const userPrefix = `${uid || "anon"}:`;
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readonly");
     const store = tx.objectStore(STORE);
@@ -62,9 +62,10 @@ export async function listMathBoardAttempts(uid) {
       const keys = keysRequest.result || [];
       const values = valuesRequest.result || [];
       keys.forEach((key, index) => {
-        if (!String(key).startsWith(prefix) || !Array.isArray(values[index]) || !values[index].length) return;
-        const id = String(key).slice(prefix.length);
-        const itemId = id.startsWith("equation:") ? id.slice("equation:".length) : /^\d+$/.test(id) ? id : null;
+        if (!String(key).startsWith(userPrefix) || !Array.isArray(values[index]) || !values[index].length) return;
+        const id = String(key).slice(userPrefix.length);
+        const namespacePrefix = `${namespace}:`;
+        const itemId = id.startsWith(namespacePrefix) ? id.slice(namespacePrefix.length) : namespace === "equation" && /^\d+$/.test(id) ? id : null;
         if (itemId) attempts[itemId] = true;
       });
       resolve(attempts);
@@ -104,23 +105,23 @@ export async function importMathBoards(uid, boards = []) {
   }));
 }
 
-const solvedKey = (uid) => `zubrilka:math:solved:${uid || "anon"}`;
+const solvedKey = (uid, namespace = "equation") => `zubrilka:math:solved:${uid || "anon"}${namespace === "equation" ? "" : `:${namespace}`}`;
 
-export function loadMathSolved(uid) {
+export function loadMathSolved(uid, namespace = "equation") {
   try {
-    const parsed = JSON.parse(localStorage.getItem(solvedKey(uid)) || "{}");
+    const parsed = JSON.parse(localStorage.getItem(solvedKey(uid, namespace)) || "{}");
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
   }
 }
 
-export function saveMathSolved(uid, itemId, solved = true) {
-  const all = loadMathSolved(uid);
+export function saveMathSolved(uid, itemId, solved = true, namespace = "equation") {
+  const all = loadMathSolved(uid, namespace);
   if (solved) all[itemId] = 1;
   else delete all[itemId];
   try {
-    localStorage.setItem(solvedKey(uid), JSON.stringify(all));
+    localStorage.setItem(solvedKey(uid, namespace), JSON.stringify(all));
   } catch {
     // Место на устройстве кончилось — тренажёр продолжает работать без отметки.
   }

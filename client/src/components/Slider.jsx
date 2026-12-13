@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { EASE } from "../theme/theme";
 
-export default function SizeSlider({ options, value, onChange, t, stream = true, compact = false, hideTicks = false, animateValue = true, valueWidth = 118 }) {
+export default function Slider({ options, value, onChange, t, stream = true, compact = false, hideTicks = false, animateValue = true, valueWidth = 118 }) {
   const trackRef = useRef(null);
   const initIdx = Math.max(0, options.findIndex((o) => o.id === value));
   const [live, setLive] = useState(false);
@@ -9,6 +9,7 @@ export default function SizeSlider({ options, value, onChange, t, stream = true,
   const idxRef = useRef(initIdx);
 
   const count = options.length;
+  const hasTextValues = options.some((option) => !/^\s*\d+(?:[.,]\d+)?\s*(?:px|%)?\s*$/i.test(String(option.label)));
   const active = options[idx] || options[0];
   const pct = (count > 1 ? idx / (count - 1) : 0) * 100;
   const railInset = count > 1 ? 14 : 0;
@@ -78,7 +79,7 @@ export default function SizeSlider({ options, value, onChange, t, stream = true,
               borderRadius: 999,
               background: t.invBg,
               overflow: "hidden",
-              transition: live ? "none" : `width 220ms ${EASE}`,
+              transition: hasTextValues ? `width ${live ? 180 : 300}ms ${EASE}` : "none",
             }}
           >
             {wave && (
@@ -122,13 +123,14 @@ export default function SizeSlider({ options, value, onChange, t, stream = true,
               background: "#fff",
               boxShadow: "0 3px 12px rgba(0,0,0,0.25)",
               border: `1px solid ${t.border}`,
-              transition: live ? "none" : `left 220ms ${EASE}`,
+              transition: hasTextValues ? `left ${live ? 180 : 300}ms ${EASE}` : "none",
               pointerEvents: "none",
             }}
           />
         </div>
         <div
-          className={animateValue ? "swap" : undefined}
+          key={`value-${active.id}`}
+          className={animateValue && hasTextValues ? "swap" : undefined}
           style={{
             width: valueWidth,
             flexShrink: 0,
@@ -143,7 +145,7 @@ export default function SizeSlider({ options, value, onChange, t, stream = true,
           {active.label}
         </div>
       </div>
-      {!compact && <div key={`hint-${active.id}`} className="swap" style={{ color: t.sub, fontSize: 12.5, marginTop: 10 }}>{active.hint}</div>}
+      {!compact && <div style={{ color: t.sub, fontSize: 12.5, marginTop: 10 }}>{active.hint}</div>}
     </div>
   );
 }

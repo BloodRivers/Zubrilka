@@ -13,6 +13,7 @@ import NnTrainer from "./NnTrainer";
 import ExpressiveMeansTheory from "./ExpressiveMeansTheory";
 import InformaticsTask2Trainer from "./InformaticsTask2Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
+import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
 
 export default function Trainer() {
   const { slug, level } = useParams();
@@ -29,5 +30,6 @@ export default function Trainer() {
   if (slug === "expressive-means") return <ExpressiveMeansTheory />;
   if (slug === "inf-task2") return <InformaticsTask2Trainer />;
   if (slug === "math-equations") return <MathEquationsTrainer />;
+  if (slug === "math-inequalities") return <MathInequalitiesTrainer />;
   return <StressTrainer />;
 }

@@ -21,6 +21,7 @@ const USE_TASK_GROUPS = [
   { task: "9", title: "Корни", ids: ["roots"] },
   { task: "10", title: "Приставки ПРЕ- и ПРИ-", ids: ["prepri"] },
   { task: "13", title: "Уравнения", ids: ["math-equations"] },
+  { task: "15", title: "Неравенства", ids: ["math-inequalities"] },
   { task: "15", title: "Н и НН", ids: ["n-nn"] },
   { task: "22", title: "Средства выразительности", ids: ["expressive-means"] },
 ];
