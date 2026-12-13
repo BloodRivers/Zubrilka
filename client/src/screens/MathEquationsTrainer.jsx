@@ -275,6 +275,9 @@ const AUTO_MIN_QUOTA = 3;
 const AUTOCHECK_KEY = "zubrilka:math:autocheck";
 const EAGERNESS_KEY = "zubrilka:math:eagerness";
 const BARSIDE_KEY = "zubrilka:math:barside";
+const VARIANT_COLUMNS_KEY = "zubrilka:math:variant-columns";
+const VARIANT_MIN_CARD_WIDTH = 300;
+const VARIANT_GRID_GAP = 8;
 const PRESSURE_KEY = "zubrilka:math:pressure";
 const SMOOTHING_KEY = "zubrilka:math:smoothing";
 const BAR_SIDES = ["top", "bottom", "left", "right"];
@@ -424,6 +427,11 @@ export default function MathEquationsTrainer() {
   const [variantQuery, setVariantQuery] = useState("");
   const [variantType, setVariantType] = useState([]);
   const [variantLimit, setVariantLimit] = useState(20);
+  const [variantColumns, setVariantColumns] = useState(() => {
+    const saved = Number(localStorage.getItem(VARIANT_COLUMNS_KEY));
+    return [1, 2, 3].includes(saved) ? saved : 1;
+  });
+  const [maxVariantColumns, setMaxVariantColumns] = useState(1);
   const [typeFilterOpen, setTypeFilterOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [formulasOpen, setFormulasOpen] = useState(false);
@@ -465,6 +473,7 @@ export default function MathEquationsTrainer() {
   const [barDrag, setBarDrag] = useState(null);
 
   const barRef = useRef(null);
+  const variantsLayoutRef = useRef(null);
   const thicknessRef = useRef(null);
   const thicknessButtonRef = useRef(null);
   const barDragRef = useRef(null);
@@ -525,6 +534,25 @@ export default function MathEquationsTrainer() {
   }, [tab]);
 
   useEffect(() => {
+    if (tab !== "variants") return undefined;
+    const element = variantsLayoutRef.current;
+    if (!element) return undefined;
+    const measure = () => {
+      const width = element.clientWidth;
+      const columns = Math.max(1, Math.min(3, Math.floor((width + VARIANT_GRID_GAP) / (VARIANT_MIN_CARD_WIDTH + VARIANT_GRID_GAP))));
+      setMaxVariantColumns(columns);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [tab]);
+
+  useEffect(() => {
     localStorage.setItem(AUTOCHECK_KEY, autoCheck ? "1" : "0");
   }, [autoCheck]);
 
@@ -535,6 +563,10 @@ export default function MathEquationsTrainer() {
   useEffect(() => {
     localStorage.setItem(BARSIDE_KEY, barSide);
   }, [barSide]);
+
+  useEffect(() => {
+    localStorage.setItem(VARIANT_COLUMNS_KEY, String(variantColumns));
+  }, [variantColumns]);
 
   useEffect(() => {
     localStorage.setItem(PRESSURE_KEY, readPressure ? "1" : "0");
@@ -936,7 +968,6 @@ export default function MathEquationsTrainer() {
     cursor: "pointer",
     flexShrink: 0,
   };
-
   const inks = theme === "dark" ? INKS_DARK : INKS_LIGHT;
   const ink = (inks[inkIdx] || inks[0]).c;
   const paper = t.bg;
@@ -959,11 +990,20 @@ export default function MathEquationsTrainer() {
   const showResultPanel = Boolean(result) && !boardBubble && (result.verdict !== "critical" || shouldShowHint(result));
   const gridColor = theme === "dark" ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.07)";
   const vertical = barSide === "left" || barSide === "right";
+  const toolGroupStyle = {
+    display: "flex",
+    alignItems: "center",
+    flexDirection: vertical ? "column" : "row",
+    flexWrap: "nowrap",
+    gap: 2,
+    flexShrink: 0,
+  };
   const solvedCount = BANK.filter((x) => solved[x.id]).length;
   const typeChip = { padding: "2px 8px", borderRadius: 999, background: t.raised, color: t.sub, fontSize: 11, fontWeight: 600 };
   const attemptColor = theme === "dark" ? "#ffd166" : "#8a5700";
   const attemptTint = theme === "dark" ? "rgba(255, 190, 40, 0.12)" : "rgba(255, 190, 40, 0.16)";
   const variantTypes = BANK_TYPES;
+  const shownVariantColumns = Math.min(variantColumns, maxVariantColumns);
   const query = variantQuery.trim().toLowerCase();
   const visibleVariants = BANK_SEARCH_INDEX.filter(({ variant, text, fuzzyText }) => {
     if (variantType.length && !variantType.includes(variant.type)) return false;
@@ -1123,11 +1163,14 @@ export default function MathEquationsTrainer() {
         alignItems: "center",
         justifyContent: "center",
         flexDirection: vertical ? "column" : "row",
+        flexWrap: "nowrap",
         width: vertical ? undefined : "max-content",
         maxWidth: vertical ? 64 : "min(1500px, calc(100vw - 96px))",
         maxHeight: vertical ? "min(900px, calc(100vh - 96px))" : undefined,
-        overflow: vertical ? "hidden" : "visible",
+        overflow: "hidden",
+        boxSizing: "border-box",
         padding: 6,
+        rowGap: 0,
         borderRadius: vertical ? 26 : 22,
         background: t.surface,
         border: `1px solid ${t.border}`,
@@ -1137,7 +1180,7 @@ export default function MathEquationsTrainer() {
         transition: barDrag ? "none" : "opacity 120ms ease",
       }}
     >
-      <div style={{ position: vertical ? "relative" : undefined, zIndex: vertical ? 2 : undefined, flexShrink: 0, height: vertical ? 44 : undefined, minHeight: vertical ? 44 : undefined, boxSizing: "border-box", display: "grid", placeItems: "center", background: vertical ? t.surface : "none" }}>
+      <div style={{ position: vertical ? "relative" : undefined, zIndex: vertical ? 2 : undefined, flexShrink: 0, width: vertical ? undefined : 28, marginRight: vertical ? 0 : 6, height: vertical ? 44 : undefined, minHeight: vertical ? 44 : undefined, boxSizing: "border-box", display: "grid", placeItems: "center", background: vertical ? t.surface : "none" }}>
         <button
           type="button"
           onPointerDown={startBarDrag}
@@ -1148,8 +1191,8 @@ export default function MathEquationsTrainer() {
         </button>
       </div>
 
-      <div style={{ display: vertical ? "flex" : "contents", alignItems: "center", justifyContent: vertical ? "flex-start" : "center", flexDirection: vertical ? "column" : "row", flexWrap: vertical ? "nowrap" : "wrap", gap: 2, rowGap: 4, minHeight: 0, maxHeight: vertical ? "calc(min(900px, calc(100vh - 96px)) - 44px)" : undefined, overflowY: vertical ? "auto" : "visible", overflowX: vertical ? "hidden" : "visible", scrollbarWidth: vertical ? "none" : undefined }}>
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", flexDirection: vertical ? "column" : "row", flexWrap: "nowrap", flex: "1 1 auto", minWidth: 0, minHeight: 0, maxHeight: vertical ? "calc(min(900px, calc(100vh - 96px)) - 44px)" : undefined, overflowY: vertical ? "auto" : "hidden", overflowX: vertical ? "hidden" : "auto", gap: 2, overscrollBehaviorX: "contain", WebkitOverflowScrolling: "touch", scrollbarWidth: vertical ? "none" : "thin", touchAction: vertical ? undefined : "pan-x" }}>
+      <div style={toolGroupStyle}>
       <button type="button" onClick={() => boardRef.current?.undo()} disabled={!canUndo} aria-label="Отменить" style={{ ...toolBtn, opacity: canUndo ? 1 : 0.35 }}>
         <Undo2 size={17} />
       </button>
@@ -1160,7 +1203,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d1")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
+      <div style={toolGroupStyle}>
       {inks.map(({ c, label }, i) => {
         const active = !eraser && !handTool && inkIdx === i;
         return (
@@ -1202,7 +1245,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d2")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
+      <div style={toolGroupStyle}>
       <button
         type="button"
         onClick={() => setGridOn((v) => !v)}
@@ -1225,7 +1268,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d3")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", gap: 2, flexShrink: 0 }}>
+      <div style={toolGroupStyle}>
       <button type="button" onClick={() => boardRef.current?.zoomOut()} aria-label="Уменьшить" style={toolBtn}>
         <ZoomOut size={17} />
       </button>
@@ -1239,7 +1282,7 @@ export default function MathEquationsTrainer() {
 
       {divider("d4")}
 
-      <div style={{ display: "flex", alignItems: "center", flexDirection: vertical ? "column" : "row", flex: "0 0 auto", gap: 2 }}>
+      <div style={{ ...toolGroupStyle, flex: vertical ? "0 0 auto" : undefined }}>
       <button type="button" onClick={() => alert("Весь рисунок будет удалён.", { title: "Очистить доску?", danger: true, confirmLabel: "Очистить", onConfirm: clearBoard })} aria-label="Очистить доску" style={toolBtn}>
         <Trash2 size={17} />
       </button>
@@ -1420,7 +1463,7 @@ export default function MathEquationsTrainer() {
 
   if (tab === "variants") {
     return (
-      <div key="variants" style={{ paddingTop: 4, animation: `screenInRight ${DURATION}ms ${EASE} both` }}>
+      <div ref={variantsLayoutRef} key="variants" style={{ paddingTop: 4, animation: `screenInRight ${DURATION}ms ${EASE} both` }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
           <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.4 }}>
             Черновики доски сохраняются только на этом устройстве. Отметки «Решено» синхронизируются с аккаунтом.
@@ -1443,8 +1486,30 @@ export default function MathEquationsTrainer() {
           >
             <SlidersHorizontal size={19} />
           </button>
+          {maxVariantColumns >= 2 && (
+            <button
+              type="button"
+              className="press"
+              onClick={() => setVariantColumns((current) => {
+                const shown = Math.min(current, maxVariantColumns);
+                return shown >= maxVariantColumns ? 1 : shown + 1;
+              })}
+              aria-label={`Колонки: ${shownVariantColumns}. Переключить раскладку`}
+              title={`${shownVariantColumns} ${shownVariantColumns === 1 ? "колонка" : "колонки"}`}
+              style={{ flexShrink: 0, width: 50, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.sub, cursor: "pointer" }}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8">
+                {Array.from({ length: shownVariantColumns }, (_, index) => {
+                  const gap = 2;
+                  const width = (20 - gap * (shownVariantColumns - 1)) / shownVariantColumns;
+                  const x = 2 + index * (width + gap);
+                  return <rect key={index} x={x} y="4" width={width} height="16" rx="2" />;
+                })}
+              </svg>
+            </button>
+          )}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${shownVariantColumns}, minmax(0, 1fr))`, gap: VARIANT_GRID_GAP, marginTop: 12 }}>
           {visibleVariants.slice(0, variantLimit).map((variant) => {
             const done = Boolean(solved[variant.id]);
             const current = variant.id === item?.id;
@@ -1455,15 +1520,15 @@ export default function MathEquationsTrainer() {
                 type="button"
                 className="press"
                 onClick={() => pickVariant(variant)}
-                style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 14px", borderRadius: 16, border: `1px solid ${done ? t.success : inProgress ? attemptColor : current ? t.text : t.border}`, background: current ? t.raised : t.surface, color: t.text, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
+                style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, boxSizing: "border-box", padding: "12px 14px", borderRadius: 16, border: `1px solid ${done ? t.success : inProgress ? attemptColor : current ? t.text : t.border}`, background: current ? t.raised : t.surface, color: t.text, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
               >
                 <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", background: done ? t.successTint : t.raised, color: done ? t.success : t.text, fontSize: 14, fontWeight: 700 }}>
                   {done ? <Check size={17} strokeWidth={3} /> : variant.id}
                 </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "inline-block", ...typeChip }}>{variant.type || "Уравнение"}</span>
                   <MathText text={`$${variant.equation}$`} style={{ marginTop: 4, fontSize: 13, lineHeight: 1.4, maxHeight: 38, overflow: "hidden" }} />
-                </span>
+                </div>
                 {inProgress && <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 9px", borderRadius: 999, background: attemptTint, color: attemptColor, fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}><AlertTriangle size={12} />Не завершено</span>}
               </button>
             );
