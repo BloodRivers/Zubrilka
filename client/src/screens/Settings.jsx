@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { Bell, ChevronRight, Check, KeyRound, Heart, RefreshCw, Lock } from "lucide-react";
@@ -10,7 +10,6 @@ import { updateUserProfile, getUserProfile } from "../api/firestore";
 import { enablePushNotifications } from "../api/push";
 import { sfx, setSfxEnabled, isSfxEnabled, onSfxChange } from "../sfx";
 import Switch from "../components/Switch";
-import Segmented from "../components/Segmented";
 import { GhostInline } from "../components/Ghost";
 import { checkForAppUpdate } from "../swUpdate";
 import { useAlert } from "../components/Alert";
@@ -62,6 +61,7 @@ const SOCIAL_LINKS = [
 const DONATE_BASE =
   "https://yoomoney.ru/quickpay/confirm.xml?receiver=4100119463380651&quickpay-form=donate&targets=Study+app";
 const DONATE_PRESETS = [10, 50, 100];
+const MODEL_ICON_SLUGS = new Set(["google", "qwen", "deepseek", "openai"]);
 
 const row = (t) => ({
   padding: "14px 16px",
@@ -116,6 +116,8 @@ export default function Settings({ isGuest }) {
   }, []);
 
   const [model, setModelState] = useState(getModel);
+  const [modelPricing, setModelPricing] = useState(null);
+  const [modelOptions, setModelOptions] = useState(MODEL_OPTIONS);
 
   // Локальный ключ + облако + события синка с других экранов
   useEffect(() => {
@@ -149,6 +151,39 @@ export default function Settings({ isGuest }) {
       cancelled = true;
       off();
     };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("https://polza.ai/api/v1/models", { headers: { "Accept-Language": "ru" } })
+      .then((response) => {
+        if (!response.ok) throw new Error("Models request failed");
+        return response.json();
+      })
+      .then((result) => {
+        const models = result?.data || [];
+        const pricing = {};
+        const options = MODEL_OPTIONS.map((option) => {
+          const entry = models.find((item) => item.id === option.v)
+            || models.find((item) => option.v.endsWith(`/${item.id}`));
+          const slug = entry?.icon_provider_slug;
+          return slug && MODEL_ICON_SLUGS.has(slug)
+            ? { ...option, icon: `/images/ai_models/${slug}.webp` }
+            : option;
+        });
+        for (const option of MODEL_OPTIONS) {
+          const entry = models.find((item) => item.id === option.v)
+            || models.find((item) => option.v.endsWith(`/${item.id}`));
+          const price = entry?.top_provider?.pricing;
+          if (price) pricing[option.v] = price;
+        }
+        if (!cancelled) {
+          setModelPricing(pricing);
+          setModelOptions(options);
+        }
+      })
+      .catch(() => { if (!cancelled) setModelPricing({}); });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -206,7 +241,6 @@ export default function Settings({ isGuest }) {
         title="Тема"
         rowStyle={row(t)}
       />
-
       <button
         type="button"
         onClick={() => { const next = !sfxOn; if (!next) sfx.tap(); setSfxEnabled(next); if (next) sfx.tap(); }}
@@ -241,28 +275,15 @@ export default function Settings({ isGuest }) {
         <Switch on={snowEnabled} />
       </button>
 
-      <div
-        style={{
-          ...row(t),
-          flexDirection: "column",
-          alignItems: "stretch",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
-        <span style={{ color: t.text, fontSize: 15 }}>Вид конспекта</span>
-        <Segmented
-          options={NOTE_STYLE_OPTS}
-          value={noteStyle}
-          onChange={setNoteStyle}
-          labelStyle={{ fontSize: 13 }}
-        />
-        <span style={{ color: t.sub, fontSize: 12, lineHeight: 1.4 }}>
-          {noteStyle === "accordion"
-            ? "Разделы свёрнуты в аккордеоны — открываются по нажатию."
-            : "Весь конспект подряд: заголовки, текст, таблицы и формулы без свёртки."}
-        </span>
-      </div>
+      <Dropdown
+        t={t}
+        theme={theme}
+        options={NOTE_STYLE_OPTS}
+        value={noteStyle}
+        onChange={setNoteStyle}
+        title="Вид конспекта"
+        rowStyle={{ ...row(t), marginTop: 8 }}
+      />
 
       <div style={sectionTitle(t, { marginTop: 24 })}>Доска</div>
       <Dropdown
@@ -399,16 +420,36 @@ export default function Settings({ isGuest }) {
         <div style={{ color: t.danger, fontSize: 12, margin: "-2px 4px 8px" }}>{balance.error}</div>
       )}
 
-      <Dropdown
-        t={t}
-        theme={theme}
-        options={MODEL_OPTIONS}
-        value={model}
-        onChange={(v) => { setModel(v); setModelState(v); }}
-        title="Модель"
-        placeholder={model}
-        rowStyle={row(t)}
-      />
+      <div style={{ ...row(t), flexDirection: "column", alignItems: "stretch", gap: 10, marginBottom: 8 }}>
+        <Dropdown
+          t={t}
+          theme={theme}
+          options={modelOptions}
+          value={model}
+          onChange={(v) => { setModel(v); setModelState(v); }}
+          title="Модель"
+          placeholder={model}
+          rowStyle={{ padding: "10px 12px", minHeight: 48, background: t.bg, border: `1px solid ${t.border}`, borderRadius: 14, display: "flex" }}
+          inset={0}
+        />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {[["Вход", "prompt_per_million"], ["Выход", "completion_per_million"]].map(([label, key]) => {
+            const pricing = modelPricing?.[model];
+            const value = Number(pricing?.[key]);
+            const amount = Number.isFinite(value)
+              ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(value)} ${pricing?.currency === "RUB" ? "₽" : pricing?.currency || ""}`.trim()
+              : null;
+            return (
+              <div key={key} style={{ padding: "10px 12px", borderRadius: 14, background: t.bg, border: `1px solid ${t.border}` }}>
+                <div style={{ color: t.sub, fontSize: 12, marginBottom: 4 }}>{label}, за 1 млн токенов</div>
+                <div style={{ color: t.text, fontSize: 14, fontWeight: 600 }}>
+                  {modelPricing === null ? <GhostInline width={58} /> : amount || "Нет данных"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       </>
       )}
 
@@ -571,10 +612,6 @@ export default function Settings({ isGuest }) {
         </span>
         <ChevronRight size={16} color={t.sub} />
       </button>
-      <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.4, margin: "0 4px 8px" }}>
-        Пуш — когда выйдет релиз. Баннер «Обновить» появится и внутри приложения. На Android
-        без pull-to-refresh можно обновить кнопкой выше.
-      </div>
 
       <div style={sectionTitle(t, { marginTop: 24 })}>Документы</div>
       {docRow("Условия использования", "/terms")}
@@ -583,3 +620,4 @@ export default function Settings({ isGuest }) {
     </div>
   );
 }
+

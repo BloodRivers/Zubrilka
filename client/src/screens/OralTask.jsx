@@ -682,7 +682,7 @@ export default function OralTask() {
                 try {
                   await addOralDone(task.task, v.id);
                 } catch {}
-                navigate(`/use/english/oral/${task.task}`, { replace: true });
+                navigate(`/ege/english/oral/${task.task}`, { replace: true });
               }}
               style={{
                 padding: "13px 30px",
@@ -889,7 +889,7 @@ export default function OralTask() {
             )}
             <button
               className="press"
-              onClick={() => navigate(`/use/english/oral/${task.task}`)}
+              onClick={() => navigate(`/ege/english/oral/${task.task}`)}
               style={{
                 background: "none",
                 border: "none",

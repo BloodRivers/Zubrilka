@@ -11,8 +11,8 @@ const hidden = [
   "/results",
   "/trainer/russian",
   "/trainer/russian/1",
-  "/use/english",
-  "/use/english/oral/spelling",
+  "/ege/english",
+  "/ege/english/oral/spelling",
 ];
 const shown = ["/", "/settings", "/account", "/leaderboard", "/library", "/subject/math", "/changelog"];
 

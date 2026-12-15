@@ -37,7 +37,7 @@ export default function OralBank() {
   }
 
   const openVariant = (v) => {
-    navigate(`/use/english/oral/${task.task}/${v.id}`, { state: { from: `/use/english/oral/${task.task}` } });
+    navigate(`/ege/english/oral/${task.task}/${v.id}`, { state: { from: `/ege/english/oral/${task.task}` } });
   };
 
   const goRandom = () => {

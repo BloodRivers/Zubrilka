@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Circle,
   CircleHelp,
+  Copy,
   Eraser,
   Eye,
   EyeOff,
@@ -30,7 +31,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE, DURATION } from "../theme/theme";
-import BackToTop from "../components/BackToTop";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
 import Slider from "../components/Slider";
@@ -44,8 +44,8 @@ import Switch from "../components/Switch";
 import { sfx } from "../sfx";
 import Whiteboard, { ERASER_RATIO } from "../components/Whiteboard";
 import { setScreenBack, setScreenTitle } from "../nav";
-import { MATH_EQUATIONS_THEORY } from "../data/math-equations";
-import { MATH_EQUATION_BANK } from "../data/math-equations-bank";
+import { MATH_EQUATIONS_THEORY } from "../data/ege/math/task-13";
+import { MATH_EQUATION_BANK } from "../data/ege/math/task-13";
 import { checkEquationSolution, shouldShowHint } from "../api/mathCheck";
 import { getMathSolvedCloud, saveMathCheckReport, saveMathSolvedCloud } from "../api/firestore";
 import { aiRemainingToday, getApiKey, onApiKeyChange } from "../api/ai";
@@ -236,15 +236,16 @@ const BOARD_FORMULA_SEARCH_TERMS = [
 ];
 // Build searchable text once. Re-scanning long explanations on every keystroke
 // makes the variant picker slower as the bank grows.
+const sourceSearchText = (source) => typeof source === "string" ? source : `${source?.provider || ""} ${source?.id || ""}`;
 const BANK_SEARCH_INDEX = BANK.map((variant) => ({
   variant,
-  text: `${variant.id} ${variant.source || ""} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""} ${variant.reference || ""}`
+  text: `${variant.id} ${sourceSearchText(variant.source)} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""} ${variant.reference || ""}`
     .toLowerCase()
     .replace(/\\(?:sin|cos|tan|cot|log|ln|sqrt|pi|frac|cdot|times|neq|leq|geq|in|mathbb|left|right)\b/g, (command) => command.slice(1))
     .replace(/[{}\\^_$=()[\],.;:+*]/g, " ")
     .replace(/\s+/g, " ")
     .trim(),
-  fuzzyText: `${variant.id} ${variant.source || ""} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""}`
+  fuzzyText: `${variant.id} ${sourceSearchText(variant.source)} ${variant.type || ""} ${variant.equation || ""} ${variant.interval || ""}`
     .toLowerCase()
     .replace(/\\/g, " ")
     .replace(/[{}^_$=()[\],.;:+*]/g, " ")
@@ -412,6 +413,7 @@ export default function MathEquationsTrainer() {
   const isPhone = useMedia("(max-width: 767px)") || PHONE_UA;
   const [tab, setTab] = useState("theory");
   const [item, setItem] = useState(null);
+  const [copiedSourceId, setCopiedSourceId] = useState("");
   const [initialSelectionReady, setInitialSelectionReady] = useState(false);
   const [photo, setPhoto] = useState("");
   const [result, setResult] = useState(null);
@@ -1043,7 +1045,19 @@ export default function MathEquationsTrainer() {
           <MathText as="div" text={`$${item.interval}$`} style={{ flex: 1, minWidth: 0, fontSize: size, fontWeight: 600, overflowX: "auto", overflowY: "hidden" }} />
         </div>
       ) : null}
-      {item.source ? <div style={{ marginTop: 6, color: t.sub, fontSize: 11 }}>{item.source}</div> : null}
+            {item.source?.provider === "ФИПИ" ? (
+        <div style={{ marginTop: 10, color: t.sub, fontSize: 11, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 999, border: `1px solid ${t.border}`, color: t.text, fontWeight: 600 }}>
+            <img src="/images/fipi-logo.svg" alt="" style={{ width: 14, height: 14, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+            ФИПИ
+          </span>
+          <button type="button" className="source-id-chip press" title={copiedSourceId === item.source.id ? "Скопировано" : "Скопировать ID"} aria-label={copiedSourceId === item.source.id ? "ID скопирован" : "Скопировать ID задания"} onClick={(event) => { event.stopPropagation(); const id = item.source.id; navigator.clipboard?.writeText(id).then(() => { setCopiedSourceId(id); window.setTimeout(() => setCopiedSourceId(""), 1400); }).catch(() => {}); }} style={{ appearance: "none", WebkitAppearance: "none", display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 999, border: `1px solid ${t.border}`, background: "transparent", color: t.text, font: "inherit", fontWeight: 600, lineHeight: "normal", cursor: "pointer" }}>
+            {copiedSourceId === item.source.id ? <Check size={12} /> : <Copy size={12} />}{item.source.id}{copiedSourceId === item.source.id ? " · Скопировано" : ""}
+          </button>
+        </div>
+      ) : typeof item.source === "string" ? (
+        <div style={{ marginTop: 6, color: t.sub, fontSize: 11 }}>{item.source}</div>
+      ) : null}
     </>
   );
 
@@ -1542,8 +1556,6 @@ export default function MathEquationsTrainer() {
             );
           })}
         </Modal>
-
-        <BackToTop />
       </div>
     );
   }
@@ -1557,7 +1569,6 @@ export default function MathEquationsTrainer() {
             <TheoryCard key={group.title} group={group} />
           ))}
         </div>
-        <BackToTop />
       </div>
     );
   }
@@ -1579,16 +1590,15 @@ export default function MathEquationsTrainer() {
       {renderTop()}
 
       {item ? (
-        <button
-          type="button"
-          className="press"
-          onClick={() => { setVariantQuery(""); setVariantType([]); setVariantLimit(20); setTab("variants"); }}
-          aria-label={`Открыть список уравнений, текущее №${item.id}`}
-          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 12, padding: "16px 14px 16px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}
-        >
-          <span style={{ flex: 1, minWidth: 0, display: "block" }}>{conditionRows(21, true)}</span>
-          <ChevronRight size={18} color={t.sub} style={{ flexShrink: 0 }} />
-        </button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%", marginTop: 12, color: t.text }}>
+          <div style={{ flex: 1, minWidth: 0, padding: "16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, textAlign: "left" }}>
+            {conditionRows(21, true)}
+          </div>
+          <button type="button" className="press" onClick={() => { setVariantQuery(""); setVariantType([]); setVariantLimit(20); setTab("variants"); }} style={{ width: "100%", minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "10px 14px", border: `1px solid ${t.border}`, borderRadius: 16, background: t.surface, color: t.text, font: "inherit", fontWeight: 600, cursor: "pointer" }}>
+            Открыть банк вариантов
+            <ChevronRight size={18} />
+          </button>
+        </div>
       ) : (
         <div style={{ color: t.sub, fontSize: 14, padding: "16px 0" }}>
           {BANK.length && solvedCount === BANK.length ? "Все уравнения решены. Выбери вариант из списка, чтобы повторить." : "Банк уравнений пуст — заполни math-equations-bank.js."}

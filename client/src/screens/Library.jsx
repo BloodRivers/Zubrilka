@@ -8,7 +8,6 @@ import Avatar from "../components/Avatar";
 import ListRow from "../components/ListRow";
 import Modal from "../components/Modal";
 import { Check, GraduationCap, SlidersHorizontal } from "lucide-react";
-import BackToTop from "../components/BackToTop";
 import { listPublicNotes, listPublicTests } from "../api/firestore";
 import { testSizeLabel, testDifficultyLabel } from "../api/backend";
 import { setReturnTo } from "../nav";
@@ -255,7 +254,7 @@ export default function Library() {
             icon={<GraduationCap size={20} color={t.text} strokeWidth={2} />}
             title={s.title}
             sub={s.sub}
-            onClick={() => navigate(`/use/${s.id}`)}
+            onClick={() => navigate(`/ege/${s.id}`)}
           />
         ))
       ) : (
@@ -396,8 +395,6 @@ export default function Library() {
       )}
         </>
       )}
-
-      <BackToTop />
     </div>
   );
 }

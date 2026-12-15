@@ -1,5 +1,5 @@
 import { useTheme } from "../theme/ThemeContext";
-import { CONJUNCTION_CATEGORIES, CONJUNCTION_NOTES } from "../data/conjunctions";
+import { CONJUNCTION_CATEGORIES, CONJUNCTION_NOTES } from "../data/ege/russian/task-1";
 
 const tableStyle = (t) => ({
   width: "100%",

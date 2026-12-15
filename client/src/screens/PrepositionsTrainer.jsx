@@ -1,6 +1,6 @@
 import RanksTrainer from "./RanksTrainer";
 import PrepositionsTheory from "./PrepositionsTheory";
-import { PREPOSITION_AMBIGUOUS, PREPOSITION_CATEGORIES, PREPOSITION_CATEGORY_NAMES } from "../data/prepositions";
+import { PREPOSITION_AMBIGUOUS, PREPOSITION_CATEGORIES, PREPOSITION_CATEGORY_NAMES } from "../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "предлоги",
@@ -8,7 +8,7 @@ const LABELS = {
   wordPlaceholder: "в, на, для…",
   categoryPlaceholder: "временные",
   empty: "Разряды предлогов усвоены уверенно.",
-  backTo: "/use/russian",
+  backTo: "/ege/russian",
 };
 
 export default function PrepositionsTrainer({ level }) {

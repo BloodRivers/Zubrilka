@@ -2,7 +2,7 @@
 // node client/test/math-equations-bank.test.mjs
 import assert from "node:assert/strict";
 import katex from "katex";
-import { MATH_EQUATION_BANK } from "../src/data/math-equations-bank.js";
+import { MATH_EQUATION_BANK } from "../src/data/ege/math/task-13/index.js";
 
 const render = (tex, displayMode) =>
   katex.renderToString(tex, { displayMode, throwOnError: true, strict: false });

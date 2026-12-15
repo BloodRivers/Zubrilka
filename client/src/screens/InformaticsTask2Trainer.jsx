@@ -6,14 +6,13 @@ import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
 import TheoryCard from "../components/TheoryCard";
-import BackToTop from "../components/BackToTop";
 import CodeEditor, { CodeBlock } from "../components/CodeEditor";
 import usePython from "../hooks/usePython";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST } from "../data/ege/trainers";
 import { sfx } from "../sfx";
 import { setQuizActive } from "../nav";
-import { INF_TASK2 } from "../data/informatics-task2";
-import { INF_TASK2_THEORY } from "../data/informatics-theory";
+import { INF_TASK2 } from "../data/ege/informatics/task-2";
+import { INF_TASK2_THEORY } from "../data/ege/informatics/task-2";
 
 const TOTAL = INF_TASK2.length;
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -240,7 +239,6 @@ export default function InformaticsTask2Trainer() {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
-        <BackToTop />
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
           {INF_TASK2_THEORY.map((g) => (
             <TheoryCard key={g.title} group={g}>{g.code && <CodeBlock code={g.code} />}</TheoryCard>
@@ -264,7 +262,7 @@ export default function InformaticsTask2Trainer() {
           wrongItems={[]}
           emptyMsg="Все задания банка решены верно."
           onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/use/${trainer.useSubject}`) : null}
+          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
           backLabel="Вернуться к ЕГЭ"
         />
       ) : current ? (

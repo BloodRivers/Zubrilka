@@ -5,7 +5,7 @@ import ListRow from "../components/ListRow";
 import Accordion from "../components/Accordion";
 import Segmented from "../components/Segmented";
 import { Brain } from "lucide-react";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST, trainerPath } from "../data/ege/trainers";
 import { ORAL_TASKS } from "../useOral";
 import { TASK_ICONS } from "./OralBank";
 import { WRITTEN_TASKS } from "../useWritten";
@@ -71,7 +71,7 @@ export default function UseHub() {
                     icon={<Icon size={20} color={t.text} strokeWidth={2} />}
                     title={`Задание ${taskRow.task}. ${taskRow.title}`}
                     sub={taskRow.sub}
-                    onClick={() => navigate(`/use/english/oral/${taskRow.task}`, { state: { from: "/use/english" } })}
+                    onClick={() => navigate(`/ege/english/oral/${taskRow.task}`, { state: { from: "/ege/english" } })}
                   />
                 );
               })
@@ -86,7 +86,7 @@ export default function UseHub() {
                     icon={<Icon size={20} color={t.text} strokeWidth={2} />}
                     title={`Задание ${taskRow.task}. ${taskRow.title}`}
                     sub={taskRow.sub}
-                    onClick={() => navigate(`/use/english/written/${taskRow.task}`, { state: { from: "/use/english" } })}
+                    onClick={() => navigate(`/ege/english/written/${taskRow.task}`, { state: { from: "/ege/english" } })}
                   />
                 );
               })
@@ -108,7 +108,7 @@ export default function UseHub() {
                   icon={<Brain size={20} color={t.text} strokeWidth={2} />}
                   title={x.title}
                   sub={x.sub}
-                  onClick={() => navigate(`/trainer/${x.id}`, { state: { from: `/use/${slug}` } })}
+                  onClick={() => navigate(trainerPath(x.id), { state: { from: `/ege/${slug}` } })}
                 />
               ))}
             </Accordion>

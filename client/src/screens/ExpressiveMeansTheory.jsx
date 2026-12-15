@@ -1,7 +1,6 @@
 import { useTheme } from "../theme/ThemeContext";
-import BackToTop from "../components/BackToTop";
 import TheoryCard from "../components/TheoryCard";
-import { EXPRESSIVE_MEANS_THEORY } from "../data/expressiveMeans";
+import { EXPRESSIVE_MEANS_THEORY } from "../data/ege/russian/task-22";
 
 export default function ExpressiveMeansTheory() {
   const { t } = useTheme();
@@ -13,7 +12,6 @@ export default function ExpressiveMeansTheory() {
           <TheoryCard key={group.title} group={group} />
         ))}
       </div>
-      <BackToTop />
     </div>
   );
 }

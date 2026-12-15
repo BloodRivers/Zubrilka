@@ -7,19 +7,23 @@ import Button from "../components/Button";
 import MarkedAnswer from "../components/MarkedAnswer";
 import WrittenTranscript from "../components/WrittenTranscript";
 import { useAlert } from "../components/Alert";
-import { Plus, Shuffle, X } from "lucide-react";
+import { Camera, Check, ChevronRight, FileText, Plus, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import TheoryCard from "../components/TheoryCard";
 import useLongPress from "../hooks/useLongPress";
 import { writtenTaskByNumber } from "../useWritten";
-import { setScreenTitle } from "../nav";
+import { setScreenBack, setScreenTitle } from "../nav";
 import { deleteWrittenResult, saveWrittenResult, listWrittenResults } from "../writtenResults";
 import { downscaleImageFile } from "../api/files";
 import { countEge37Words, gradeWrittenEge37, parseWrittenTask37 } from "../api/backend";
 import { useAiQueue, Spinner } from "../aiQueue";
+import { fuzzyScore } from "../fuzzy";
 
 function variantTopic(v) {
   return v.subject || v.askAbout || v.title || "";
 }
+
+const VARIANT_MIN_CARD_WIDTH = 300;
+const VARIANT_GRID_GAP = 8;
 
 async function photosFingerprint(photos) {
   const source = photos.join("\n");
@@ -33,23 +37,25 @@ async function photosFingerprint(photos) {
   return (hash >>> 0).toString(16);
 }
 
-function CustomVariantCard({ variant, result, onOpen, onDelete }) {
+function VariantPickerCard({ variant, index, result, onOpen, onDelete, custom = false }) {
   const { t } = useTheme();
   const long = useLongPress({ onClick: onOpen, onLongPress: onDelete });
   const done = Number.isFinite(result?.total);
+  const passed = done && result.total >= 5;
   return (
     <button
       type="button"
-      className="rowpress"
-      title="Удерживай, чтобы удалить"
+      className="press"
+      title={custom ? "Удерживай, чтобы удалить" : undefined}
       {...long}
-      style={{ width: "100%", minWidth: 0, height: "100%", padding: "14px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontFamily: "inherit", cursor: "pointer", textAlign: "left", WebkitTouchCallout: "none", userSelect: "none" }}
+      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, boxSizing: "border-box", padding: "12px 14px", borderRadius: 16, border: `1px solid ${done ? t.success : t.border}`, background: t.surface, color: t.text, fontFamily: "inherit", cursor: "pointer", textAlign: "left", WebkitTouchCallout: custom ? "none" : undefined, userSelect: custom ? "none" : undefined }}
     >
-      <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{variant.title}</div>
-      <div style={{ fontSize: 13, color: t.sub, lineHeight: 1.4, marginBottom: 10, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{variantTopic(variant)}</div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: done ? (result.total >= 5 ? "#2e9b57" : result.total === 0 ? t.danger : "#F5A623") : t.faint }}>
-        {done ? `${result.total}/${result.maxTotal || 6}` : "Не проверено"}
-      </div>
+      <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", background: passed ? t.successTint : t.raised, color: passed ? t.success : t.text, fontSize: 14, fontWeight: 700 }}>{passed ? <Check size={17} strokeWidth={3} /> : custom ? <FileText size={17} /> : index}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{variantTopic(variant)}</span>
+        <span style={{ display: "-webkit-box", color: t.sub, fontSize: 12, lineHeight: 1.4, overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{variant.excerpt || variant.taskText || ""}</span>
+      </span>
+      {done && <span style={{ flexShrink: 0, color: result.total >= 5 ? t.success : t.sub, fontSize: 12, fontWeight: 700 }}>{result.total}/{result.maxTotal || 6}</span>}
     </button>
   );
 }
@@ -65,7 +71,18 @@ export default function WrittenTrainer() {
   const importingTask = !!activeFor(taskImportKey);
   const [mainTab, setMainTab] = useState("theory");
   const [tab, setTab] = useState("task");
+  const [featuredVariantId, setFeaturedVariantId] = useState(null);
+  const [showVariantPicker, setShowVariantPicker] = useState(false);
+  const [variantQuery, setVariantQuery] = useState("");
+  const [variantKind, setVariantKind] = useState("all");
+  const [variantColumns, setVariantColumns] = useState(() => {
+    const saved = Number(localStorage.getItem("use-written-variant-columns"));
+    return [1, 2, 3].includes(saved) ? saved : 1;
+  });
+  const [maxVariantColumns, setMaxVariantColumns] = useState(1);
+  const [variantFilterOpen, setVariantFilterOpen] = useState(false);
   const [results, setResults] = useState({});
+  const [resultsLoaded, setResultsLoaded] = useState(false);
   const customStorageKey = `use-written-${taskNum}-custom-variants`;
   const [customVariants, setCustomVariants] = useState(() => {
     try {
@@ -78,40 +95,96 @@ export default function WrittenTrainer() {
   const [redo, setRedo] = useState({}); // variantId -> true
   const fileRef = useRef(null);
   const taskFileRef = useRef(null);
+  const variantsLayoutRef = useRef(null);
   const checkGuard = useRef(false);
 
   const taskVariants = [...(task?.variants || []), ...customVariants];
 
-  const vIdx = variantParam != null
+  useEffect(() => {
+    if (variantParam != null || !taskVariants.length || !resultsLoaded) return;
+    const unsolved = taskVariants.filter((variant) => !Number.isFinite(results[variant.id]?.total));
+    const pool = unsolved.length ? unsolved : taskVariants;
+    setFeaturedVariantId((current) => taskVariants.some((variant) => variant.id === current)
+      ? current
+      : pool[Math.floor(Math.random() * pool.length)].id);
+  }, [variantParam, taskNum, customVariants.length, task?.variants, resultsLoaded, results]);
+
+  const routeVIdx = variantParam != null
     ? (() => {
-        const byId = taskVariants.findIndex((x) => x.id === variantParam);
+        const byId = taskVariants.findIndex((x) => String(x.id) === variantParam);
         if (byId >= 0) return byId;
         const n = Number(variantParam);
         return Number.isFinite(n) && n >= 1 && n <= taskVariants.length ? n - 1 : -1;
       })()
     : null;
-  const v = vIdx != null && vIdx >= 0 ? (taskVariants[vIdx] || null) : null;
+  const vIdx = routeVIdx ?? taskVariants.findIndex((variant) => variant.id === featuredVariantId);
+  const v = vIdx >= 0 ? (taskVariants[vIdx] || null) : null;
   const result = v ? results[v.id] : null;
   const hasResult = !!(result && (result.transcript || Number.isFinite(result.total)) && !redo[v.id]);
   const storageKey = v ? `use-written-${taskNum}-${v.id}-draft` : null;
   const checkKey = v ? `written-check:${taskNum}:${v.id}` : null;
   const checking = !!(checkKey && activeFor(checkKey));
 
+  const query = variantQuery.trim().toLocaleLowerCase();
+  const matchesVariant = (variant) => {
+    if (!query) return true;
+    const searchable = [variant.id, variant.fipiNumber, variant.title, variant.subject, variant.askAbout, variant.excerpt, ...(variant.questions || [])]
+      .filter(Boolean).join(" ").toLocaleLowerCase();
+    return searchable.includes(query) || fuzzyScore(searchable, query) >= 0;
+  };
+  const visibleBuiltInVariants = variantKind === "custom" ? [] : (task?.variants || []).filter(matchesVariant);
+  const visibleCustomVariants = variantKind === "built-in" ? [] : customVariants.filter(matchesVariant);
+  const shownVariantColumns = Math.min(variantColumns, maxVariantColumns);
+
   useEffect(() => {
-    setScreenTitle(task ? `Задание ${task.task}. ${task.title}` : null);
+    if (!showVariantPicker) return undefined;
+    const element = variantsLayoutRef.current;
+    if (!element) return undefined;
+    const measure = () => {
+      const width = element.clientWidth;
+      const columns = Math.max(1, Math.min(3, Math.floor((width + VARIANT_GRID_GAP) / (VARIANT_MIN_CARD_WIDTH + VARIANT_GRID_GAP))));
+      setMaxVariantColumns(columns);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [showVariantPicker]);
+
+  useEffect(() => {
+    localStorage.setItem("use-written-variant-columns", String(variantColumns));
+  }, [variantColumns]);
+
+  useEffect(() => {
+    setScreenTitle(showVariantPicker ? "Варианты" : task ? `Задание ${task.task}. ${task.title}` : null);
     return () => setScreenTitle(null);
-  }, [task]);
+  }, [task, showVariantPicker]);
+
+  useEffect(() => {
+    if (!showVariantPicker) return undefined;
+    setScreenBack(() => {
+      setVariantFilterOpen(false);
+      setShowVariantPicker(false);
+    });
+    return () => setScreenBack(null);
+  }, [showVariantPicker]);
 
   useEffect(() => {
     let alive = true;
+    setResultsLoaded(false);
     listWrittenResults()
       .then((rs) => {
         if (!alive) return;
         const map = {};
         for (const r of rs) if (Number(r.task) === task?.task) map[r.variant_id] = r;
         setResults(map);
+        setResultsLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setResultsLoaded(true); });
     return () => { alive = false; };
   }, [taskNum, task]);
 
@@ -161,7 +234,7 @@ export default function WrittenTrainer() {
     enqueue({
       key: taskImportKey,
       label: "Распознавание фото задания",
-      to: `/use/english/written/${taskNum}`,
+      to: `/ege/english/written/${taskNum}`,
       run: async () => {
         try {
           const images = [];
@@ -169,7 +242,7 @@ export default function WrittenTrainer() {
           const parsed = await parseWrittenTask37(images);
           const variant = { ...parsed, id: `custom-${Date.now().toString(36)}` };
           setCustomVariants((prev) => [...prev, variant]);
-          const url = `/use/english/written/${taskNum}/${variant.id}`;
+          const url = `/ege/english/written/${taskNum}/${variant.id}`;
           navigate(url);
           return url;
         } catch (err) {
@@ -248,7 +321,7 @@ export default function WrittenTrainer() {
     enqueue({
       key: checkKey,
       label: `Проверка: ${variant.title || `вариант ${vIdx + 1}`}`,
-      to: `/use/english/written/${taskNum}/${variant.id}`,
+      to: `/ege/english/written/${taskNum}/${variant.id}`,
       run: async () => {
         try {
           const res = await gradeWrittenEge37({ photos: photosSnap, task, variant });
@@ -256,7 +329,7 @@ export default function WrittenTrainer() {
           await saveWrittenResult(rec);
           setResults((prev) => ({ ...prev, [variant.id]: { ...(prev[variant.id] || {}), ...rec } }));
           setRedo((p) => ({ ...p, [variant.id]: false }));
-          return `/use/english/written/${taskNum}/${variant.id}`;
+          return `/ege/english/written/${taskNum}/${variant.id}`;
         } catch (e) {
           alert(e?.message || "Не удалось проверить ответ.");
           throw e;
@@ -265,88 +338,251 @@ export default function WrittenTrainer() {
     });
   };
 
-  const openVariant = (i) => { const vv = taskVariants[i]; if (vv) navigate(`/use/english/written/${taskNum}/${vv.id}`); };
-  const randomVariant = () => openVariant(Math.floor(Math.random() * taskVariants.length));
+  const chooseRandomFeaturedVariant = () => {
+    const unsolved = taskVariants.filter((variant) => !Number.isFinite(results[variant.id]?.total));
+    if (!unsolved.length) return;
+    const choices = unsolved.filter((variant) => variant.id !== featuredVariantId);
+    const pool = choices.length ? choices : unsolved;
+    setFeaturedVariantId(pool[Math.floor(Math.random() * pool.length)].id);
+    setShowVariantPicker(false);
+  };
 
-  // Variant list
-  if (vIdx == null) {
+  if (variantParam == null && mainTab === "tasks" && !showVariantPicker) {
     return (
-      <div style={{ paddingBottom: 24 }}>
+      <div style={{ paddingTop: 4, paddingBottom: 24 }}>
         <Segmented
           options={[
             { v: "theory", label: "Теория" },
-            { v: "tasks", label: "Задания" },
+            { v: "tasks", label: "Тренажёр" },
           ]}
           value={mainTab}
           onChange={setMainTab}
           style={{ marginBottom: 14 }}
         />
+        <div key={showVariantPicker ? "variants" : mainTab} style={{ animation: showVariantPicker ? "screenInRight 220ms ease both" : "fadeUp 220ms ease both" }}>
+        {v && (
+          <>
+          <div style={{ ...box, background: t.surface, display: "block", width: "100%", color: t.text, textAlign: "left" }}>
+            <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, letterSpacing: 0.04, marginBottom: 8 }}>ВАРИАНТ {vIdx + 1}</div>
+            {v.from && <div style={{ color: t.text, fontSize: 14, marginBottom: 8 }}><span style={{ color: t.sub }}>From:</span> <b>{v.from}</b></div>}
+            {v.subject && <div style={{ color: t.text, fontSize: 14, marginBottom: 8 }}><span style={{ color: t.sub }}>Subject:</span> <b>{v.subject}</b></div>}
+            <div style={{ color: t.text, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{v.excerpt}</div>
+            {v.source?.provider === "ФИПИ" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 10, padding: "2px 7px", borderRadius: 999, border: `1px solid ${t.border}`, color: t.text, fontSize: 11, fontWeight: 600 }}>
+                <img src="/images/fipi-logo.svg" alt="" style={{ width: 14, height: 14, borderRadius: "50%", objectFit: "cover" }} />
+                ФИПИ
+              </span>
+            )}
+          </div>
+          <button type="button" className="press" onClick={() => setShowVariantPicker(true)} style={{ width: "100%", minHeight: 46, marginTop: 8, padding: "10px 14px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, font: "inherit", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            Открыть банк вариантов
+            <ChevronRight size={18} />
+          </button>
+          </>
+        )}
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple style={{ display: "none" }} onChange={addPhotos} />
+        <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+          <button
+            type="button"
+            className="press"
+            onClick={() => fileRef.current?.click()}
+            style={{ flex: 1, padding: "16px 10px", borderRadius: 18, border: `1px dashed ${t.border}`, background: t.raised, color: t.text, fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}
+          >
+            <Camera size={22} color={t.sub} />
+            {photos.length ? "Переснять / добавить" : "Сфоткать ответ"}
+          </button>
+        </div>
+        {photos.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+            {photos.map((src, i) => <img key={i} src={src} alt={`Фото ${i + 1}`} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 12, border: `1px solid ${t.border}` }} />)}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+          <Button onClick={check} disabled={checking || !photos.length} style={{ flex: 1, width: "auto" }}>
+            {checking ? "Проверяю…" : "Проверить"}
+          </Button>
+          <Button
+            variant="dashed"
+            onClick={chooseRandomFeaturedVariant}
+            disabled={!resultsLoaded || !taskVariants.some((variant) => !Number.isFinite(results[variant.id]?.total))}
+            aria-label="Случайный вариант"
+            title="Случайный вариант"
+            style={{ width: "auto", padding: "16px 18px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <RefreshCw size={18} />
+          </Button>
+        </div>
+        {result && Number.isFinite(result.total) && (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ ...box, background: t.surface, marginBottom: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                <div>
+                  <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, marginBottom: 4 }}>РАЗБОР</div>
+                  <div style={{ color: result.total >= 5 ? t.success : result.total >= 3 ? "#F5A623" : result.total >= 1 ? t.danger : "#7f1d1d", fontSize: 20, fontWeight: 800 }}>{result.total}/{result.maxTotal || 6}</div>
+                </div>
+                <div style={{ color: t.sub, fontSize: 13, textAlign: "right" }}>
+                  Слов<br /><b style={{ color: t.text, fontSize: 16 }}>{Number.isFinite(result.wordCount) ? result.wordCount : countEge37Words(result.transcript)}</b>
+                </div>
+              </div>
+              {result.transcript && (Array.isArray(result.errors)
+                ? <WrittenTranscript text={result.transcript} errors={result.errors} />
+                : <div style={{ color: t.text, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{result.transcript}</div>)}
+            </div>
+            {(result.criteria || []).map((criterion, index) => (
+              <div key={index} style={{ ...box, background: t.surface, marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
+                  <div style={{ color: t.text, fontSize: 14, fontWeight: 600 }}>{criterion.name}</div>
+                  <div style={{ color: criterion.score === criterion.max ? t.success : criterion.score === 0 ? t.danger : "#F5A623", fontSize: 14, fontWeight: 800, flexShrink: 0 }}>{criterion.score}/{criterion.max}</div>
+                </div>
+                {criterion.comment && <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.5, marginTop: 4 }}>{criterion.comment}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+        </div>
+      </div>
+    );
+  }
 
-        <div key={mainTab} style={{ animation: "fadeUp 220ms ease both" }}>
+  // Variant list
+  if (variantParam == null) {
+    return (
+      <div style={{ paddingTop: 4, paddingBottom: 24 }}>
+        {!showVariantPicker && <Segmented
+          options={[
+            { v: "theory", label: "Теория" },
+            { v: "tasks", label: "Тренажёр" },
+          ]}
+          value={mainTab}
+          onChange={setMainTab}
+          style={{ marginBottom: 14 }}
+        />}
+
+        <div ref={showVariantPicker ? variantsLayoutRef : undefined} key={showVariantPicker ? "variants" : mainTab} style={{ animation: showVariantPicker ? "screenInRight 220ms ease both" : "fadeUp 220ms ease both" }}>
           {mainTab === "theory" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ ...box }}>
-                <div style={{ color: t.text, fontSize: 16, fontWeight: 700, marginBottom: 8 }}>{task.theory.title}</div>
-                <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.6 }}>{task.formulation}</div>
-              </div>
               {(task.theory.groups || []).map((g) => (
                 <TheoryCard key={g.title} group={g} />
               ))}
             </div>
           ) : (
             <>
+              <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.4, marginBottom: 10 }}>
+                Проверено {(task.variants || []).filter((vv) => Number.isFinite(results[vv.id]?.total)).length} из {(task.variants || []).length}
+                {customVariants.length > 0 ? ` · Свои: ${customVariants.length}` : ""}
+              </div>
+              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                <input
+                  value={variantQuery}
+                  onChange={(e) => setVariantQuery(e.target.value)}
+                  placeholder="Поиск по теме, тексту или номеру"
+                  style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 15, fontFamily: "inherit", outline: "none" }}
+                />
+                <button
+                  type="button"
+                  className="press"
+                  onClick={() => setVariantFilterOpen(true)}
+                  aria-label="Фильтр вариантов"
+                  style={{ flexShrink: 0, width: 50, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, border: `1px solid ${variantKind !== "all" ? t.invBg : t.border}`, background: variantKind !== "all" ? t.invBg : t.surface, color: variantKind !== "all" ? t.inv : t.sub, cursor: "pointer" }}
+                >
+                  <SlidersHorizontal size={19} />
+                </button>
+                {maxVariantColumns >= 2 && <button
+                  type="button"
+                  className="press"
+                  onClick={() => setVariantColumns((current) => current >= maxVariantColumns ? 1 : current + 1)}
+                  aria-label={`Колонки: ${shownVariantColumns}. Переключить раскладку`}
+                  title={`${shownVariantColumns} ${shownVariantColumns === 1 ? "колонка" : "колонки"}`}
+                  style={{ flexShrink: 0, width: 50, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.sub, cursor: "pointer" }}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    {Array.from({ length: shownVariantColumns }, (_, index) => {
+                      const gap = 2;
+                      const width = (20 - gap * (shownVariantColumns - 1)) / shownVariantColumns;
+                      return <rect key={index} x={2 + index * (width + gap)} y="4" width={width} height="16" rx="2" />;
+                    })}
+                  </svg>
+                </button>}
+              </div>
               <div style={{ marginBottom: 16 }}>
-                <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, letterSpacing: 0.04, marginBottom: 8 }}>ВСТРОЕННЫЕ ВАРИАНТЫ</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-                  {(task.variants || []).map((vv, i) => {
-                    const r = results[vv.id];
-                    const done = Number.isFinite(r?.total);
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${shownVariantColumns}, minmax(0, 1fr))`, gap: 8 }}>
+                  {visibleBuiltInVariants.map((vv) => {
+                    const i = (task.variants || []).findIndex((variant) => variant.id === vv.id);
                     return (
-                      <button
+                      <VariantPickerCard
                         key={vv.id}
-                        type="button"
-                        className="press"
-                        onClick={() => openVariant(i)}
-                        style={{ padding: "14px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontFamily: "inherit", cursor: "pointer", textAlign: "left", minWidth: 0 }}
-                      >
-                        <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>{"Вариант"} {i + 1}</div>
-                        <div style={{ fontSize: 13, color: t.sub, lineHeight: 1.4, marginBottom: 10, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{variantTopic(vv)}</div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: done ? (r.total >= 5 ? "#2e9b57" : r.total === 0 ? t.danger : "#F5A623") : t.faint }}>
-                          {done ? `${r.total}/${r.maxTotal || 6}` : "Не проверено"}
-                        </div>
-                      </button>
+                        variant={vv}
+                        index={i + 1}
+                        result={results[vv.id]}
+                        onOpen={() => { setFeaturedVariantId(vv.id); setShowVariantPicker(false); }}
+                      />
                     );
                   })}
                 </div>
               </div>
 
-              {customVariants.length > 0 && (
+              {variantKind !== "built-in" && (
                 <div style={{ marginBottom: 16 }}>
                   <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, letterSpacing: 0.04, marginBottom: 8 }}>МОИ ВАРИАНТЫ</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-                    {customVariants.map((vv, i) => {
+                  <div style={{ display: "grid", gridTemplateColumns: `repeat(${shownVariantColumns}, minmax(0, 1fr))`, gap: 8 }}>
+                    {visibleCustomVariants.map((vv, i) => {
                       return (
-                        <CustomVariantCard
+                        <VariantPickerCard
                           key={vv.id}
                           variant={vv}
+                          index={(task.variants || []).length + i + 1}
                           result={results[vv.id]}
-                          onOpen={() => openVariant((task.variants || []).length + i)}
+                          onOpen={() => { setFeaturedVariantId(vv.id); setShowVariantPicker(false); }}
                           onDelete={() => confirmDeleteCustomVariant(vv)}
+                          custom
                         />
                       );
                     })}
+                    <input ref={taskFileRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={importCustomTask} />
+                    <button
+                      type="button"
+                      className="press"
+                      disabled={importingTask}
+                      onClick={() => taskFileRef.current?.click()}
+                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, boxSizing: "border-box", padding: "12px 14px", borderRadius: 16, border: `1px dashed ${t.border}`, background: t.surface, color: t.text, fontFamily: "inherit", cursor: importingTask ? "default" : "pointer", textAlign: "left", opacity: importingTask ? 0.65 : 1 }}
+                    >
+                      <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, display: "grid", placeItems: "center", background: t.raised, color: t.sub }}>
+                        <Plus size={19} />
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 3 }}>{importingTask ? "Распознаю задание…" : "Загрузить фото своего задания"}</span>
+                        <span style={{ display: "block", color: t.sub, fontSize: 12, lineHeight: 1.4 }}>Добавить свой вариант</span>
+                      </span>
+                    </button>
                   </div>
                 </div>
               )}
-              <Button variant="dashed" onClick={randomVariant}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, justifyContent: "center" }}><Shuffle size={16} /> {"Случайный вариант"}</span>
-              </Button>
-              <input ref={taskFileRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={importCustomTask} />
-              <Button variant="dashed" disabled={importingTask} onClick={() => taskFileRef.current?.click()} style={{ marginTop: 10 }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
-                  <Plus size={16} /> {importingTask ? "Распознаю задание…" : "Загрузить фото своего задания"}
-                </span>
-              </Button>
+              {visibleBuiltInVariants.length === 0 && visibleCustomVariants.length === 0 && (
+                <div style={{ color: t.sub, fontSize: 13, padding: "16px 4px", textAlign: "center" }}>Ничего не найдено.</div>
+              )}
+              <Modal open={variantFilterOpen} onClose={() => setVariantFilterOpen(false)} title="Типы вариантов" maxWidth={340} maxHeight="70dvh" pad="20px 18px 16px" zIndex={600}>
+                {[
+                  { id: "all", label: "Все варианты" },
+                  { id: "built-in", label: "Встроенные" },
+                  { id: "custom", label: "Свои варианты" },
+                ].map((option) => {
+                  const active = variantKind === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className="rowpress"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => { setVariantKind(option.id); setVariantFilterOpen(false); }}
+                      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "12px 14px", marginBottom: 8, borderRadius: 14, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}
+                    >
+                      <span aria-hidden="true" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 999, boxSizing: "border-box", border: `2px solid ${active ? t.invBg : t.sub}`, background: active ? t.invBg : "transparent", display: "grid", placeItems: "center" }} />
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </Modal>
             </>
           )}
         </div>
@@ -376,9 +612,8 @@ export default function WrittenTrainer() {
           <div style={{ ...box, marginBottom: 12 }}>
             <div style={{ color: t.sub, fontSize: 12, fontWeight: 700, letterSpacing: 0.04, marginBottom: 8 }}>EMAIL</div>
             <div style={{ color: t.text, fontSize: 14, lineHeight: 1.6 }}>
-              {v.from && <div><span style={{ color: t.sub }}>From:</span> {v.from}</div>}
-              {v.to && <div><span style={{ color: t.sub }}>To:</span> {v.to}</div>}
-              {v.subject && <div style={{ marginBottom: 10 }}><span style={{ color: t.sub }}>Subject:</span> {v.subject}</div>}
+              {v.from && <div style={{ marginBottom: 8 }}><span style={{ color: t.sub }}>From:</span> <b>{v.from}</b></div>}
+              {v.subject && <div style={{ marginBottom: 10 }}><span style={{ color: t.sub }}>Subject:</span> <b>{v.subject}</b></div>}
               <div style={{ whiteSpace: "pre-wrap" }}>{v.excerpt}</div>
             </div>
           </div>

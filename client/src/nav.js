@@ -35,7 +35,7 @@ export function consumeReturnTo() {
 }
 
 export function tabOf(pathname) {
-  if (pathname.startsWith("/library") || pathname.startsWith("/trainer") || pathname.startsWith("/use") || pathname.startsWith("/user")) return "/library";
+  if (pathname.startsWith("/library") || pathname.startsWith("/trainer") || pathname.startsWith("/ege") || pathname.startsWith("/user")) return "/library";
   if (pathname.startsWith("/textbook") || pathname.startsWith("/poem-teacher")) return "/";
   if (pathname.startsWith("/settings")) return "/settings";
   if (pathname.startsWith("/account") || pathname === "/leaderboard") return "/account";
@@ -55,7 +55,7 @@ function isHub(pathname) {
   return (
     pathname === "/"
     || /^\/subject\/[^/]+$/.test(pathname)
-    || /^\/use\/[^/]+$/.test(pathname)
+    || /^\/ege\/[^/]+$/.test(pathname)
     || pathname === "/library"
     || pathname === "/settings"
     || pathname === "/account"
@@ -85,10 +85,11 @@ export function backOf(pathname, state) {
   if (noteQuiz) return `/note/${noteQuiz[1]}`;
 
   if (/^\/trainer\//.test(pathname)) return resumeTab("/library") ?? "/library";
+  if (/^\/ege\/[^/]+\/task-\d+\//.test(pathname)) return "/ege/russian";
   if (/^\/textbook\//.test(pathname)) return resumeTab("/") ?? "/";
-  const writtenTask = pathname.match(/^\/use\/english\/written\/(\d+)\/[^/]+/);
-  if (writtenTask) return `/use/english/written/${writtenTask[1]}`;
-  if (/^\/use\//.test(pathname)) return "/library";
+  const writtenTask = pathname.match(/^\/ege\/english\/written\/(\d+)\/[^/]+/);
+  if (writtenTask) return `/ege/english/written/${writtenTask[1]}`;
+  if (/^\/ege\//.test(pathname)) return "/library";
 
   const sc = pathname.match(/^\/subject\/([^/]+)\//);
   if (sc) return `/subject/${sc[1]}`;

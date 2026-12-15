@@ -50,9 +50,14 @@ export default function Dropdown({
           fontSize: 14,
           fontWeight: 600,
           pointerEvents: "none",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: title ? "flex-end" : "flex-start",
+          gap: 8,
         }}
       >
-        {current?.label || placeholder}
+        {current?.icon && <img src={current.icon} alt="" style={{ width: 20, height: 20, objectFit: "contain", flexShrink: 0 }} />}
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{current?.label || placeholder}</span>
       </span>
       <ChevronDown
         size={16}
@@ -109,7 +114,8 @@ export default function Dropdown({
                     textAlign: "left",
                   }}
                 >
-                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.label}</span>
+                  {o.icon && <img src={o.icon} alt="" style={{ width: 24, height: 24, objectFit: "contain", flexShrink: 0 }} />}
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.label}</span>
                   {active && <Check size={16} color={t.invBg} strokeWidth={3} />}
                 </button>
               );

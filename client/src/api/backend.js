@@ -710,7 +710,6 @@ export async function parseWrittenTask37(photos) {
     title: String(raw?.title || raw?.subject || "Своё задание").trim(),
     subject: String(raw?.subject || "").trim(),
     from: String(raw?.from || "").trim(),
-    to: String(raw?.to || "").trim(),
     writeTo: String(raw?.writeTo || "").trim(),
     askAbout: String(raw?.askAbout || "").trim(),
     excerpt: String(raw?.excerpt || "").trim(),
@@ -737,7 +736,7 @@ export async function gradeWrittenEge37({ photos, task, variant }) {
   if (!images.length) throw new Error("Добавь фото ответа для проверки.");
   const prompt =
     `Задание: ${task.task}. ${task.title}\n${variant.custom ? "" : `${task.formulation}\n`}\n` +
-    `Письмо-стимул:\nFrom: ${variant.from}\nTo: ${variant.to}\nSubject: ${variant.subject}\n${variant.excerpt}\n\n` +
+    `Письмо-стимул:\nFrom: ${variant.from}\nSubject: ${variant.subject}\n${variant.excerpt}\n\n` +
     `Задание ученику:\n${variant.taskText || `Write an email to ${variant.writeTo}.`}\n\n` +
     "Проверь фото ответа ученика. Расшифруй полностью, затем оцени строго по К1-К3.";
   const res = await aiJSON({
@@ -756,7 +755,7 @@ export async function gradeWrittenEge37({ photos, task, variant }) {
       analysis = await aiJSON({
         name: "grade-ege37-overflow",
         system: SYSTEM_EGE37_RUBRIC,
-        prompt: `Задание ${task.task}: ${task.title}\n${task.formulation}\n\nПисьмо-стимул:\nFrom: ${variant.from}\nTo: ${variant.to}\nSubject: ${variant.subject}\n${variant.excerpt}\n\nПисьмо ученика адресовано ${variant.writeTo}; нужно ответить на вопросы друга и задать 3 вопроса о ${variant.askAbout}.\nПо локальному подсчёту ФИПИ-2027 полный ответ содержит ${wordCount} слов. Оцени только следующий точный фрагмент первых 140 слов. Используй скан, чтобы проверить написание и пунктуацию этого фрагмента; текст после фрагмента игнорируй.\n\nРасшифровка для оценки:\n${assessedText}`,
+        prompt: `Задание ${task.task}: ${task.title}\n${task.formulation}\n\nПисьмо-стимул:\nFrom: ${variant.from}\nSubject: ${variant.subject}\n${variant.excerpt}\n\nПисьмо ученика адресовано ${variant.writeTo}; нужно ответить на вопросы друга и задать 3 вопроса о ${variant.askAbout}.\nПо локальному подсчёту ФИПИ-2027 полный ответ содержит ${wordCount} слов. Оцени только следующий точный фрагмент первых 140 слов. Используй скан, чтобы проверить написание и пунктуацию этого фрагмента; текст после фрагмента игнорируй.\n\nРасшифровка для оценки:\n${assessedText}`,
         imageDataUrl: images,
       });
     } catch (err) {

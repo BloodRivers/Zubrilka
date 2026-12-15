@@ -5,11 +5,12 @@ import { EASE } from "../theme/theme";
 import { ArrowUp } from "lucide-react";
 
 /** Кнопка «Наверх» над прокручиваемой областью приложения. */
-export default function BackToTop() {
+export default function BackToTop({ screenKey }) {
   const { t } = useTheme();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
+    setShow(false);
     let last = document.querySelector(".scrollarea")?.scrollTop || 0;
     // Скролл не всплывает, поэтому ловим его в фазе захвата: узел .scrollarea
     // заменяется при смене маршрута, и подписка на старый узел отвалилась бы.
@@ -26,7 +27,7 @@ export default function BackToTop() {
     };
     document.addEventListener("scroll", update, true);
     return () => document.removeEventListener("scroll", update, true);
-  }, []);
+  }, [screenKey]);
 
   return createPortal(
     <button

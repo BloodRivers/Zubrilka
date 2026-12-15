@@ -5,13 +5,12 @@ import ProgressBar from "../components/ProgressBar";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import BackToTop from "../components/BackToTop";
 import TheoryCard from "../components/TheoryCard";
 import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST } from "../data/ege/trainers";
 import useQuizQueue from "../hooks/useQuizQueue";
 import { setQuizActive } from "../nav";
-import { NN_ITEMS, NN_THEORY } from "../data/nn";
+import { NN_ITEMS, NN_THEORY } from "../data/ege/russian/task-15";
 
 const TOTAL = NN_ITEMS.length;
 
@@ -61,7 +60,6 @@ export default function NnTrainer() {
             <TheoryCard key={group.title} group={group} />
           ))}
         </div>
-        <BackToTop />
       </div>
     );
   }
@@ -106,7 +104,7 @@ export default function NnTrainer() {
           wrongItems={wrongItems.map((w) => ({ key: w, label: w, badge: "повторить" }))}
           emptyMsg="Все слова пройдены верно."
           onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/use/${trainer.useSubject}`) : null}
+          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
           backLabel="Вернуться к ЕГЭ"
         />
       ) : current ? (

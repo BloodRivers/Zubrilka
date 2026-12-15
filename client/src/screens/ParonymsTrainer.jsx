@@ -6,10 +6,10 @@ import ProgressBar from "../components/ProgressBar";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST } from "../data/ege/trainers";
 import { sfx } from "../sfx";
 import { setQuizActive } from "../nav";
-import { PARONYMS } from "../data/paronyms";
+import { PARONYMS } from "../data/ege/russian/task-5";
 
 const PARONYM_ITEMS = PARONYMS.map((x) => ({
   ...x,
@@ -133,7 +133,7 @@ export default function ParonymsTrainer() {
           wrongItems={Object.entries(errorRef.current).map(([word, n]) => ({ key: word, label: word, badge: `${n} ошиб.` }))}
           emptyMsg="Все паронимы усвоены уверенно."
           onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/use/${trainer.useSubject}`) : null}
+          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
           backLabel="Вернуться к ЕГЭ"
         />
       ) : (

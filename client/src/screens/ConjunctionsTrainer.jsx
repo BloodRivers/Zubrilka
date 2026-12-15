@@ -1,6 +1,6 @@
 import RanksTrainer from "./RanksTrainer";
 import ConjunctionsTheory from "./ConjunctionsTheory";
-import { CONJUNCTION_AMBIGUOUS, CONJUNCTION_CATEGORIES, CONJUNCTION_CATEGORY_NAMES } from "../data/conjunctions";
+import { CONJUNCTION_AMBIGUOUS, CONJUNCTION_CATEGORIES, CONJUNCTION_CATEGORY_NAMES } from "../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "союзы",
@@ -11,7 +11,7 @@ const LABELS = {
   typedSub: "Напиши союзы, относящиеся к указанной функции",
   hideType: true,
   empty: "Разряды союзов усвоены уверенно.",
-  backTo: "/use/russian",
+  backTo: "/ege/russian",
 };
 
 export default function ConjunctionsTrainer({ level }) {

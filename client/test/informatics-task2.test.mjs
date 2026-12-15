@@ -1,7 +1,7 @@
 // Задание 2 ЕГЭ по информатике: проверка банка перебором.
 // node client/test/informatics-task2.test.mjs
 import assert from "node:assert/strict";
-import { INF_TASK2 } from "../src/data/informatics-task2.js";
+import { INF_TASK2 } from "../src/data/ege/informatics/task-2/index.js";
 
 const AND = "\u2227", OR = "\u2228", NOT = "\u00AC", IMP = "\u2192", EQV = "\u2261", XOR = "\u2295";
 const OPS = [AND, OR, NOT, IMP, EQV, XOR];

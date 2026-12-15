@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EXPRESSIVE_MEANS_THEORY } from "../src/data/expressiveMeans.js";
+import { EXPRESSIVE_MEANS_THEORY } from "../src/data/ege/russian/task-22/index.js";
 
 const md = EXPRESSIVE_MEANS_THEORY.map((card) => card.md).join("\n");
 const terms = [

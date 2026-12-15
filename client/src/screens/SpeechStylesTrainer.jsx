@@ -6,12 +6,11 @@ import ProgressBar from "../components/ProgressBar";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import BackToTop from "../components/BackToTop";
 import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST } from "../data/ege/trainers";
 import useQuizQueue from "../hooks/useQuizQueue";
 import { setQuizActive } from "../nav";
-import { SPEECH_STYLES, SPEECH_STYLE_MAP, SPEECH_STYLE_NOTES, SPEECH_STYLE_QUESTIONS } from "../data/speechStyles";
+import { SPEECH_STYLES, SPEECH_STYLE_MAP, SPEECH_STYLE_NOTES, SPEECH_STYLE_QUESTIONS } from "../data/ege/russian/task-3";
 
 const TOTAL = SPEECH_STYLE_QUESTIONS.length;
 const STYLE_IDS = SPEECH_STYLES.map((style) => style.id);
@@ -69,12 +68,7 @@ export default function SpeechStylesTrainer() {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
-        <BackToTop />
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
-          <div style={{ borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, padding: "18px 18px 14px" }}>
-            <div style={{ color: t.text, fontSize: 18, fontWeight: 700, marginBottom: 6 }}>Задание 3 ЕГЭ</div>
-            <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.5 }}>Функциональные разновидности языка. Памятка по определению стилей речи для выполнения задания 3 ЕГЭ по русскому языку.</div>
-          </div>
           {SPEECH_STYLES.map((style) => (
             <div key={style.id} style={{ borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, padding: "18px 18px 14px" }}>
               <div style={{ color: t.text, fontSize: 16, fontWeight: 700, marginBottom: 10 }}>{style.title}</div>
@@ -141,7 +135,7 @@ export default function SpeechStylesTrainer() {
           wrongItems={wrongItems.map((title) => ({ key: title, label: title, badge: "повторить" }))}
           emptyMsg="Стили речи различаются уверенно."
           onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/use/${trainer.useSubject}`) : null}
+          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
           backLabel="Вернуться к ЕГЭ"
         />
       ) : (

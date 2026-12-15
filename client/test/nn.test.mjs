@@ -1,6 +1,6 @@
 // Данные тренажёра Н/НН: node client/test/nn.test.mjs
 import assert from "node:assert/strict";
-import { NN_ITEMS, NN_THEORY } from "../src/data/nn.js";
+import { NN_ITEMS, NN_THEORY } from "../src/data/ege/russian/task-15/index.js";
 
 assert.ok(NN_ITEMS.length >= 80, "мало слов в банке");
 

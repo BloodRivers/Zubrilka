@@ -12,6 +12,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import TopBar from "./components/TopBar";
 import ScreenTransition from "./components/ScreenTransition";
 import BottomNav from "./components/BottomNav";
+import BackToTop from "./components/BackToTop";
 import Modal from "./components/Modal";
 import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive, runScreenBack } from "./nav";
 import { getApiKey, setApiKey, syncAiUsage } from "./api/ai";
@@ -44,7 +45,7 @@ import Changelog from "./screens/Changelog";
 import GradeLab from "./screens/GradeLab";
 import NotFound from "./screens/NotFound";
 import { Check, Lock } from "lucide-react";
-import { TRAINER_LIST } from "./data/trainers";
+import { TRAINER_LIST } from "./data/ege/trainers";
 
 function titleFor(path) {
   if (path === "/") return "Главная";
@@ -66,14 +67,14 @@ function titleFor(path) {
   if (path === "/privacy") return "Конфиденциальность";
   if (path === "/cookies") return "Политика cookies";
   if (path === "/poem-teacher") return "Учитель стихов";
-  if (/^\/trainer\//.test(path)) {
-  const t = TRAINER_LIST.find((x) => path.endsWith(x.id) || path.startsWith(`/trainer/${x.id}/`));
+  if (/^\/trainer\//.test(path) || /^\/ege\/[^/]+\/task-\d+\//.test(path)) {
+  const t = TRAINER_LIST.find((x) => path.endsWith(x.id) || path.includes(`/${x.id}/`) || path.startsWith(`/trainer/${x.id}/`));
   return t?.title || "Тренажёр";
 }
-  if (/^\/use\/english\/oral\//.test(path)) return "Устная часть";
-  if (/^\/use\/english\/written\//.test(path)) return "Задание 37. Электронное письмо";
-if (/^\/use\//.test(path)) {
-  const s = USE_SUBJECTS.find((x) => path.startsWith(`/use/${x.id}`));
+  if (/^\/ege\/english\/oral\//.test(path)) return "Устная часть";
+  if (/^\/ege\/english\/written\//.test(path)) return "Задание 37. Электронное письмо";
+if (/^\/ege\//.test(path)) {
+  const s = USE_SUBJECTS.find((x) => path.startsWith(`/ege/${x.id}`));
   return s?.title || "ЕГЭ";
 }
   if (path === "/login") return "";
@@ -512,7 +513,7 @@ function Shell() {
   }, [user, isGuest]);
 
   const legalPath = /^\/(terms|privacy|cookies)(\/|$)/.test(location.pathname);
-  const inOralTask = /^\/use\/english\/oral\/\d+\/[\w-]+$/.test(location.pathname);
+  const inOralTask = /^\/ege\/english\/oral\/\d+\/[\w-]+$/.test(location.pathname);
 
   useEffect(() => {
     if (!user || isGuest || !bootDone || consentPending || legalPath) return;
@@ -785,7 +786,7 @@ function Shell() {
               title={screenTitle || titleFor(location.pathname)}
               right={location.pathname === "/" ? DAILY_QUOTE : undefined}
               onBack={
-                /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/use\/|\/poem-teacher|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)
+                /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/ege\/|\/poem-teacher|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)
                   ? async () => {
                       if (!(await confirmLeaveQuiz())) return;
                       if (runScreenBack()) return;
@@ -803,13 +804,15 @@ function Shell() {
               <Route path="/" element={<Subjects />} />
               <Route path="/changelog" element={<Changelog />} />
               <Route path="/poem-teacher" element={<Navigate to="/" replace />} />
+              <Route path="/ege/:subject/:task/:slug/:level" element={<Trainer />} />
+              <Route path="/ege/:subject/:task/:slug" element={<Trainer />} />
               <Route path="/trainer/:slug/:level" element={<Trainer />} />
               <Route path="/trainer/:slug" element={<Trainer />} />
-              <Route path="/use/:slug" element={<UseHub />} />
-              <Route path="/use/english/oral/:task/:variant" element={<OralTask />} />
-              <Route path="/use/english/oral/:task" element={<OralBank />} />
-              <Route path="/use/english/written/:task/:variant" element={<WrittenTrainer />} />
-              <Route path="/use/english/written/:task" element={<WrittenTrainer />} />
+              <Route path="/ege/:slug" element={<UseHub />} />
+              <Route path="/ege/english/oral/:task/:variant" element={<OralTask />} />
+              <Route path="/ege/english/oral/:task" element={<OralBank />} />
+              <Route path="/ege/english/written/:task/:variant" element={<WrittenTrainer />} />
+              <Route path="/ege/english/written/:task" element={<WrittenTrainer />} />
               <Route path="/account" element={isGuest ? <GuestBlock /> : <Account />} />
               <Route path="/leaderboard" element={isGuest ? <GuestBlock /> : <Leaderboard />} />
               <Route path="/library" element={<Library />} />
@@ -831,6 +834,7 @@ function Shell() {
             </Routes>
           </ScreenTransition>
           {user && !legalPath && !inOralTask && <BottomNav confirmLeave={confirmLeaveQuiz} />}
+          <BackToTop screenKey={animKey} />
           {user && !legalPath && <UpdateBanner />}
         </div>
         {snowEnabled && showSnowOn(location.pathname) && <Snow />}

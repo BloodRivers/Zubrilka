@@ -1,5 +1,5 @@
 import RanksTrainer from "./RanksTrainer";
-import { ADVERB_AMBIGUOUS, ADVERB_CATEGORIES, ADVERB_CATEGORY_NAMES } from "../data/adverbs";
+import { ADVERB_AMBIGUOUS, ADVERB_CATEGORIES, ADVERB_CATEGORY_NAMES } from "../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "наречия",
@@ -7,7 +7,7 @@ const LABELS = {
   wordPlaceholder: "так, там, сюда…",
   categoryPlaceholder: "указательные",
   empty: "Разряды наречий усвоены уверенно.",
-  backTo: "/use/russian",
+  backTo: "/ege/russian",
 };
 
 export default function AdverbsTrainer({ level }) {

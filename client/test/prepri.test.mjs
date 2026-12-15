@@ -1,7 +1,7 @@
 // Данные тренажёра ПРЕ-/ПРИ-: node client/test/prepri.test.mjs
 // PrePriTrainer вставляет ответ в пропуск и сверяет со строкой ошибок, поэтому формат жёсткий.
 import assert from "node:assert/strict";
-import { PREPRI_ITEMS, PREPRI_THEORY } from "../src/data/prepri.js";
+import { PREPRI_ITEMS, PREPRI_THEORY } from "../src/data/ege/russian/task-10/index.js";
 
 const byText = new Map();
 for (const item of PREPRI_ITEMS) {

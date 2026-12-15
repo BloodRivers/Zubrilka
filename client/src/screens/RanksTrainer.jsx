@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { ListChecks, Tag, ScanSearch, Keyboard, MessageSquareText, PenLine } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
+import { trainerPath } from "../data/ege/trainers";
 import { shuffle } from "../utils";
 import ProgressBar from "../components/ProgressBar";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import BackToTop from "../components/BackToTop";
 import ListRow from "../components/ListRow";
 import Stat from "../components/Stat";
 import { sfx } from "../sfx";
@@ -335,7 +335,6 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
-        <BackToTop />
         {theory ? (
           theory
         ) : (
@@ -382,7 +381,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
             icon={<item.icon size={22} color={t.text} />}
             title={item.title}
             sub={item.sub}
-            onClick={() => navigate(`/trainer/${slug}/${item.id}`, { state: { from: `/trainer/${slug}` } })}
+            onClick={() => navigate(trainerPath(slug, item.id), { state: { from: `/ege/russian` } })}
           />
         ))}
       </div>
@@ -401,7 +400,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
           wrongItems={[...wrongRef.current].map((word) => ({ key: word, label: word, badge: "повторить" }))}
           emptyMsg={labels.empty}
           onRetry={() => start(level)}
-          onBack={() => navigate(`/trainer/${slug}`, { state: { from: labels.backTo } })}
+          onBack={() => navigate(trainerPath(slug), { state: { from: labels.backTo } })}
           backLabel="Вернуться к тренажёру"
         />
       ) : (

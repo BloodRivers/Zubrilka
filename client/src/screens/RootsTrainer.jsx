@@ -5,12 +5,11 @@ import ProgressBar from "../components/ProgressBar";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import BackToTop from "../components/BackToTop";
 import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/trainers";
+import { TRAINER_LIST } from "../data/ege/trainers";
 import useQuizQueue from "../hooks/useQuizQueue";
 import { setQuizActive } from "../nav";
-import { ROOT_ITEMS } from "../data/roots";
+import { ROOT_ITEMS } from "../data/ege/russian/task-9";
 
 const TOTAL = ROOT_ITEMS.length;
 
@@ -121,7 +120,6 @@ export default function RootsTrainer() {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
-        <BackToTop />
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
           {THEORY.map((g) => (
             <div key={g.title} style={{ borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, padding: "18px 18px 14px" }}>
@@ -183,7 +181,7 @@ export default function RootsTrainer() {
           wrongItems={wrongItems.map((w) => ({ key: w, label: w, badge: "повторить" }))}
           emptyMsg="Все слова усвоены уверенно."
           onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/use/${trainer.useSubject}`) : null}
+          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
           backLabel="Вернуться к ЕГЭ"
         />
       ) : (

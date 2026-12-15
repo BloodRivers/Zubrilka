@@ -1,5 +1,5 @@
 import RanksTrainer from "./RanksTrainer";
-import { PARTICLE_AMBIGUOUS, PARTICLE_CATEGORIES, PARTICLE_CATEGORY_NAMES } from "../data/particles";
+import { PARTICLE_AMBIGUOUS, PARTICLE_CATEGORIES, PARTICLE_CATEGORY_NAMES } from "../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "частицы",
@@ -7,7 +7,7 @@ const LABELS = {
   wordPlaceholder: "вот, только, даже…",
   categoryPlaceholder: "указательные",
   empty: "Разряды частиц усвоены уверенно.",
-  backTo: "/use/russian",
+  backTo: "/ege/russian",
 };
 
 export default function ParticlesTrainer({ level }) {

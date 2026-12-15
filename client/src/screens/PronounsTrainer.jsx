@@ -1,5 +1,5 @@
 import RanksTrainer from "./RanksTrainer";
-import { PRONOUN_AMBIGUOUS, PRONOUN_CATEGORIES, PRONOUN_CATEGORY_NAMES } from "../data/pronouns";
+import { PRONOUN_AMBIGUOUS, PRONOUN_CATEGORIES, PRONOUN_CATEGORY_NAMES } from "../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "местоимения",
@@ -7,7 +7,7 @@ const LABELS = {
   wordPlaceholder: "мой, твой, наш…",
   categoryPlaceholder: "притяжательные",
   empty: "Разряды местоимений усвоены уверенно.",
-  backTo: "/use/russian",
+  backTo: "/ege/russian",
 };
 
 export default function PronounsTrainer({ level }) {

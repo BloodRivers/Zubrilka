@@ -1,0 +1,26 @@
+// Реестр тренажёров ЕГЭ: id совпадает с сегментом маршрута /trainer/:id.
+export const TRAINER_LIST = [
+  { task: 4, id: "stress", title: "Тренажёр ударений", sub: "Орфоэпический словник ЕГЭ — выбери ударную гласную", useSubject: "russian" },
+  { task: 5, id: "paronyms", title: "Паронимы", sub: "Словник ЕГЭ — выбери слово по смыслу контекста", useSubject: "russian" },
+  { task: 1, id: "pronouns", title: "Разряды местоимений", sub: "Личные, возвратное, притяжательные и другие разряды — выбери уровень", useSubject: "russian" },
+  { task: 1, id: "adverbs", title: "Разряды наречий", sub: "Указательные, вопросительные, относительные и другие разряды — выбери уровень", useSubject: "russian" },
+  { task: 1, id: "conjunctions", title: "Разряды союзов", sub: "Сочинительные, подчинительные и другие союзы — выбери уровень", useSubject: "russian" },
+  { task: 1, id: "prepositions", title: "Разряды предлогов", sub: "По структуре, производности и значению — выбери уровень", useSubject: "russian" },
+  { task: 1, id: "particles", title: "Разряды частиц", sub: "Смысловые и формообразующие частицы — выбери уровень", useSubject: "russian" },
+  { task: 9, id: "roots", title: "Корни", sub: "Чередующиеся корни гер/гор, бер/бир и другие — введи пропущенную букву", useSubject: "russian" },
+  { task: 3, id: "speech-styles", title: "Стили речи", sub: "Определи стиль по цели, ситуации и языковым признакам", useSubject: "russian" },
+  { task: 10, id: "prepri", title: "Правописание ПРЕ- и ПРИ-", sub: "Словник задания 10 — введи пропущенную приставку", useSubject: "russian" },
+  { task: 15, id: "n-nn", title: "Н и НН", sub: "Н или НН в прилагательных и причастиях, теория и разбор слов", useSubject: "russian" },
+  { task: 22, id: "expressive-means", title: "Средства выразительности", sub: "Задание 22: тропы и фигуры речи", useSubject: "russian" },
+  { task: 2, id: "inf-task2", title: "Таблицы истинности", sub: "Задание 2 ЕГЭ — восстанови столбцы по фрагменту таблицы", useSubject: "informatics" },
+  { task: 13, id: "math-equations", title: "Уравнения", sub: "Задание 13 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
+  { task: 15, id: "math-inequalities", title: "Неравенства", sub: "Задание 15 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
+];
+
+export function trainerPath(id, level) {
+  const trainer = TRAINER_LIST.find((item) => item.id === id);
+  if (!trainer) return "/";
+  const subject = trainer.useSubject === "math-profile" ? "math" : trainer.useSubject;
+  const path = `/ege/${subject}/task-${trainer.task}/${trainer.id}`;
+  return level ? `${path}/${level}` : path;
+}
