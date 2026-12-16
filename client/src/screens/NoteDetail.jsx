@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { BookmarkPlus, Pencil, Plus, Sparkles } from "lucide-react";
+import { BookmarkPlus, Copy, Link, Pencil, Plus, Sparkles } from "lucide-react";
 import { auth } from "../firebase";
 import { useTheme } from "../theme/ThemeContext";
 import { useAlert } from "../components/Alert";
@@ -400,6 +400,26 @@ export default function NoteDetail() {
     }
   };
 
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      alert("Ссылка скопирована", { title: "Готово" });
+    } catch {
+      alert("Не удалось скопировать ссылку");
+    }
+  };
+
+  const copyContent = async () => {
+    const body = (summaryToText(note?.summary) || note?.text || note?.retelling || "").trim();
+    const text = [note?.title, body].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      alert("Конспект скопирован", { title: "Готово" });
+    } catch {
+      alert("Не удалось скопировать");
+    }
+  };
   if (showGhost) return <GhostNote />;
 
   if (note.missing) {
@@ -539,6 +559,16 @@ export default function NoteDetail() {
       )}
 
       <div style={{ marginTop: 26, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10 }}>
+          <Button variant="dashed" onClick={copyContent} style={{ flex: 1, width: "auto" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Copy size={16} /> Скопировать конспект
+            </span>
+          </Button>
+          <Button variant="dashed" onClick={copyLink} aria-label="Скопировать ссылку" title="Скопировать ссылку" style={{ width: 52, padding: 16, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Link size={16} />
+          </Button>
+        </div>
         {isForeign && (
           <Button variant="dashed" onClick={openSave} disabled={saving}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
