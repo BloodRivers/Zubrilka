@@ -2,18 +2,17 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
 import ListRow from "../components/ListRow";
-import { Shuffle, BookOpen, Megaphone } from "lucide-react";
+import { Shuffle } from "lucide-react";
 import { oralTaskByNumber, pickRandomVariant } from "../useOral";
 import { listOralResults, loadOralDone } from "../oralResults";
-
-export const TASK_ICONS = { 1: BookOpen, 2: Megaphone };
+import { ORAL_TASK_ICONS } from "../data/ege/catalog";
 
 export default function OralBank() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { task: taskNum } = useParams();
   const task = oralTaskByNumber(Number(taskNum));
-  const Icon = TASK_ICONS[task?.task] || Shuffle;
+  const Icon = ORAL_TASK_ICONS[task?.task] || Shuffle;
   const [done, setDone] = useState([]);
   const [results, setResults] = useState({});
   useEffect(() => {

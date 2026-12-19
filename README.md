@@ -18,14 +18,12 @@ PWA для учёбы: конспекты, тесты, повторение и �
 
 - Клиент: React 19 + Vite, react-router, Firebase (Auth, Firestore, Cloud Messaging), pdf.js, KaTeX, lucide-react.
 - ИИ: [Polza AI](https://polza.ai) напрямую из браузера (BYOK, свой ключ). Лимит — 20 запросов на пользователя в день, счётчик хранится в Firestore.
-- Бэкенд: необязательный Express-сервер (Polza через `POLZA_API_KEY`), для основного сценария не нужен.
 - Хостинг: Firebase Hosting, PWA (service worker регистрируется только в production).
 
 ## Структура
 
 ```
 client/   React + Vite PWA; src/screens — экраны, src/data — банки тренажёров, src/api — Firestore и Polza
-server/   опциональный Express API (/api/*)
 scripts/  notify-update.mjs (уведомление о релизе), tts-task3.mjs
 firestore.rules, firestore.indexes.json, firebase.json
 ```
@@ -37,7 +35,7 @@ firestore.rules, firestore.indexes.json, firebase.json
 - Создать проект в Firebase Console.
 - Authentication → включить **Email/Пароль**, **Google** и **Анонимный** (гостевой режим).
 - Firestore Database → создать БД, затем залить `firestore.rules` и `firestore.indexes.json`.
-- Project settings → Web app → скопировать конфиг в `client/.env` (файл `.example` в репозитории нет):
+- Project settings → Web app → скопировать конфиг в `client/.env` (шаблон — `client/.env.example`):
 
 ```env
 VITE_FIREBASE_API_KEY=...
@@ -64,17 +62,6 @@ npm run dev      # http://localhost:5173
 1. Получить ключ на [polza.ai/dashboard](https://polza.ai/dashboard).
 2. В приложении: **Настройки → Модель ИИ** — вставить ключ.
 3. Ключ и дневной лимит синхронизируются между устройством и профилем Firestore; в бандл ключ не попадает.
-
-### 4. Опциональный сервер
-
-```bash
-cd server
-npm install
-# в server/.env: POLZA_API_KEY=..., при необходимости FIREBASE_SERVICE_ACCOUNT=... и POLZA_MODEL=...
-npm run dev      # :4000
-```
-
-Эндпоинты: `POST /api/analyze-note`, `/api/generate-test`, `/api/grade-written`, `/api/analyze-results`; все требуют Firebase ID-токен в `Authorization: Bearer`. Основные ИИ-вызовы при этом идут из браузера (`client/src/api/ai.js`, `backend.js`).
 
 ## Деплой и обновления
 

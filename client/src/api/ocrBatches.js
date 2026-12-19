@@ -1,5 +1,5 @@
 /** Один запрос Polza не должен тащить все фото конспекта сразу. */
-export const OCR_BATCH_SIZE = 4;
+const OCR_BATCH_SIZE = 4;
 
 export function ocrBatches(photos, size = OCR_BATCH_SIZE) {
   const out = [];

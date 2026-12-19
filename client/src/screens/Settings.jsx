@@ -1,11 +1,13 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { Bell, ChevronRight, Check, KeyRound, Heart, RefreshCw, Lock } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import Dropdown from "../components/Dropdown";
 import { auth } from "../firebase";
-import { MODEL_OPTIONS, getApiKey, setApiKey, getBalance, getModel, setModel, onApiKeyChange, aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
+import { AI_DAILY_LIMIT, MODEL_OPTIONS } from "../api/ai/config";
+import { getApiKey, setApiKey, getBalance, getModel, setModel, onApiKeyChange } from "../api/ai/settings";
+import { aiUsedToday } from "../api/ai/usage";
 import { updateUserProfile, getUserProfile } from "../api/firestore";
 import { enablePushNotifications } from "../api/push";
 import { sfx, setSfxEnabled, isSfxEnabled, onSfxChange } from "../sfx";
@@ -620,4 +622,3 @@ export default function Settings({ isGuest }) {
     </div>
   );
 }
-

@@ -1,4 +1,4 @@
-export const MATH_BOARD_AUTOSAVE_KEY = "zubrilka:math:board-autosave";
+const MATH_BOARD_AUTOSAVE_KEY = "zubrilka:math:board-autosave";
 
 export const MATH_BOARD_AUTOSAVE_OPTIONS = [
   { v: "pause", label: "После паузы" },

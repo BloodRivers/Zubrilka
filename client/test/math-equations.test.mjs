@@ -1,7 +1,7 @@
 // Теория задания 13: проверяем, что карточки не пустые.
 // node client/test/math-equations.test.mjs
 import assert from "node:assert/strict";
-import { MATH_EQUATIONS_THEORY } from "../src/data/ege/math/task-13/index.js";
+import { MATH_EQUATIONS_THEORY } from "../src/data/ege/math-profile/task-13/index.js";
 
 assert.ok(MATH_EQUATIONS_THEORY.length >= 1, "нет теории");
 

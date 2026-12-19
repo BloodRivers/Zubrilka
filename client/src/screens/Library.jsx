@@ -8,11 +8,12 @@ import Avatar from "../components/Avatar";
 import ListRow from "../components/ListRow";
 import Modal from "../components/Modal";
 import { Check, GraduationCap, SlidersHorizontal } from "lucide-react";
-import { listPublicNotes, listPublicTests } from "../api/firestore";
+import { listPublicNotes, listPublicTests } from "../api/firestore/library";
 import { testSizeLabel, testDifficultyLabel } from "../api/backend";
 import { setReturnTo } from "../nav";
 import { fuzzyScore } from "../fuzzy";
-import { USE_SUBJECTS } from "./UseHub";
+import { USE_SUBJECT_ICONS, USE_SUBJECTS } from "../data/ege/catalog";
+import { getCachedScreen, setCachedScreen } from "../screenCache";
 
 function testModeChips(test) {
   const modes = Array.isArray(test?.modes) ? test.modes : [];
@@ -67,26 +68,38 @@ export default function Library() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const [loading, setLoading] = useState(true);
+  const cached = getCachedScreen("library");
+  const ui = getCachedScreen("library:ui");
+  const [loading, setLoading] = useState(!cached);
   const showGhost = useGhostHold(loading);
-  const [notes, setNotes] = useState([]);
-  const [tests, setTests] = useState([]);
-  const [tab, setTab] = useState(location.state?.tab === "use" ? "use" : "notes");
-  const [q, setQ] = useState("");
-  const [subject, setSubject] = useState("");
+  const [notes, setNotes] = useState(() => cached?.notes ?? []);
+  const [tests, setTests] = useState(() => cached?.tests ?? []);
+  const [tab, setTab] = useState(location.state?.tab === "use" ? "use" : (ui?.tab ?? "notes"));
+  const [q, setQ] = useState(ui?.q ?? "");
+  const [subject, setSubject] = useState(ui?.subject ?? "");
   const [filterOpen, setFilterOpen] = useState(false);
 
   useEffect(() => {
+    setCachedScreen("library:ui", { tab, q, subject });
+  }, [tab, q, subject]);
+
+  useEffect(() => {
+    let active = true;
     (async () => {
-      setLoading(true);
-      const [ns, ts] = await Promise.all([
-        listPublicNotes().catch(() => []),
-        listPublicTests().catch(() => []),
+      const [withNotes, withTests] = await Promise.allSettled([
+        listPublicNotes(),
+        listPublicTests(),
       ]);
+      if (!active) return;
+      const prev = getCachedScreen("library") || {};
+      const ns = withNotes.status === "fulfilled" ? withNotes.value : (prev.notes || []);
+      const ts = withTests.status === "fulfilled" ? withTests.value : (prev.tests || []);
       setNotes(ns);
       setTests(ts);
+      setCachedScreen("library", { notes: ns, tests: ts });
       setLoading(false);
     })();
+    return () => { active = false; };
   }, []);
 
   const subjectOptions = useMemo(() => {
@@ -247,16 +260,19 @@ export default function Library() {
       />
 
       {tab === "use" ? (
-        USE_SUBJECTS.filter((s) => fuzzyScore(`${s.title} ${s.sub}`, q) >= 0).map((s, i) => (
+        USE_SUBJECTS.filter((s) => fuzzyScore(`${s.title} ${s.sub}`, q) >= 0).map((s, i) => {
+          const Icon = USE_SUBJECT_ICONS[s.id] || GraduationCap;
+          return (
           <ListRow
             key={s.id}
             idx={i}
-            icon={<GraduationCap size={20} color={t.text} strokeWidth={2} />}
+            icon={<Icon size={20} color={t.text} strokeWidth={2} />}
             title={s.title}
             sub={s.sub}
             onClick={() => navigate(`/ege/${s.id}`)}
           />
-        ))
+          );
+        })
       ) : (
         <>
       {subjectOptions.length > 0 && (

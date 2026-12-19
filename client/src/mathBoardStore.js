@@ -89,8 +89,14 @@ export async function exportMathBoards(uid) {
         const keyString = String(key);
         if (!keyString.startsWith(prefix) || !Array.isArray(value) || !value.length) return;
         let itemId = keyString.slice(prefix.length);
-        if (itemId.startsWith("equation:")) itemId = itemId.slice("equation:".length);
-        if (/^\d+$/.test(itemId)) boards.push({ item_id: itemId, strokes: value });
+        let namespace = "equation";
+        if (itemId.startsWith("equation:")) {
+          itemId = itemId.slice("equation:".length);
+        } else if (itemId.startsWith("inequality:")) {
+          namespace = "inequality";
+          itemId = itemId.slice("inequality:".length);
+        }
+        if (/^\d+$/.test(itemId)) boards.push({ namespace, item_id: itemId, strokes: value });
       });
       resolve(boards);
     };
@@ -99,10 +105,30 @@ export async function exportMathBoards(uid) {
 }
 
 export async function importMathBoards(uid, boards = []) {
-  await Promise.all(boards.map(({ item_id, strokes }) => {
+  await Promise.all(boards.map(({ namespace = "equation", item_id, strokes }) => {
+    if (!["equation", "inequality"].includes(namespace)) return Promise.resolve();
     if (!/^\d+$/.test(String(item_id)) || !Array.isArray(strokes)) return Promise.resolve();
-    return saveMathBoard(uid, `equation:${item_id}`, strokes);
+    return saveMathBoard(uid, `${namespace}:${item_id}`, strokes);
   }));
+}
+
+/** Удалить все доски пользователя из этого браузера. */
+export async function deleteMathBoardsForUser(uid) {
+  const db = await open();
+  const prefix = `${uid || "anon"}:`;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const keysRequest = store.getAllKeys();
+    keysRequest.onsuccess = () => {
+      for (const key of keysRequest.result || []) {
+        if (String(key).startsWith(prefix)) store.delete(key);
+      }
+    };
+    keysRequest.onerror = () => reject(keysRequest.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 const solvedKey = (uid, namespace = "equation") => `zubrilka:math:solved:${uid || "anon"}${namespace === "equation" ? "" : `:${namespace}`}`;
@@ -126,4 +152,18 @@ export function saveMathSolved(uid, itemId, solved = true, namespace = "equation
     // Место на устройстве кончилось — тренажёр продолжает работать без отметки.
   }
   return all;
+}
+
+export function clearMathSolvedLocal(uid) {
+  const prefix = `zubrilka:math:solved:${uid || "anon"}`;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key === prefix || key?.startsWith(`${prefix}:`)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    /* localStorage недоступен */
+  }
 }

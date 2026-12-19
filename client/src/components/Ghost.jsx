@@ -154,46 +154,6 @@ export function GhostNote() {
   );
 }
 
-/** Аккаунт. */
-export function GhostAccount() {
-  const { t } = useTheme();
-  return (
-    <div aria-busy="true" aria-label="Загрузка">
-      <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "4px 2px 2px" }}>
-        <Bone width={58} height={58} radius={999} />
-        <div style={{ flex: 1 }}>
-          <Bone width="55%" height={20} radius={8} />
-          <Bone width="40%" height={12} radius={6} style={{ marginTop: 10 }} />
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            style={{
-              flex: 1,
-              padding: "14px 12px",
-              borderRadius: 16,
-              background: t.surface,
-              border: `1px solid ${t.border}`,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <Bone width={36} height={22} radius={8} />
-            <Bone width={48} height={10} radius={6} />
-          </div>
-        ))}
-      </div>
-      <Bone width={80} height={12} radius={6} style={{ margin: "28px 0 12px 4px" }} />
-      <Bone width="100%" height={52} radius={18} />
-      <Bone width="100%" height={52} radius={18} style={{ marginTop: 8 }} />
-    </div>
-  );
-}
-
 /** Экран теста / ожидание бандла. */
 export function GhostQuiz() {
   return (

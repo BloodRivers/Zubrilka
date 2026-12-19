@@ -1,4 +1,4 @@
-import { deleteWrittenResultDoc, loadWrittenResults, saveWrittenResultDoc } from "./api/firestore";
+import { deleteWrittenResultDoc, loadWrittenResults, saveWrittenResultDoc } from "./api/firestore/egeResults";
 
 export async function saveWrittenResult(rec) {
   await saveWrittenResultDoc(rec);

@@ -92,12 +92,9 @@ const OVERRIDES = {
 };
 Object.keys(OVERRIDES).forEach((w) => (EXPLANATIONS[w] = OVERRIDES[w]));
 
-const VOWELS = "аеёиоуыэюя";
-
 function parseWord(raw) {
   const upperMatch = raw.match(/[А-ЯЁ]/);
   return { raw, display: raw.toLowerCase(), stressIndex: upperMatch.index, explain: EXPLANATIONS[raw] || R_LEXICAL };
 }
 
 export const WORD_BANK = RAW_WORDS.map(parseWord);
-

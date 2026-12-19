@@ -1,261 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
-import { onAuthStateChanged, deleteUser, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { claimFeedbackPrompt, updateUserProfile, syncLeaderboardEntry } from "./api/firestore";
 import { ThemeProvider, useTheme } from "./theme/ThemeContext";
-import { EASE } from "./theme/theme";
 import { AlertProvider, useAlert } from "./components/Alert";
 import ErrorBoundary from "./components/ErrorBoundary";
 import TopBar from "./components/TopBar";
 import ScreenTransition from "./components/ScreenTransition";
 import BottomNav from "./components/BottomNav";
 import BackToTop from "./components/BackToTop";
-import Modal from "./components/Modal";
+import ConsentModal from "./components/ConsentModal";
+import GuestBlock from "./components/GuestBlock";
+import { BootScreen, SplashScreen } from "./components/AppBootScreens";
+import { titleFor } from "./appTitle";
 import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive, runScreenBack } from "./nav";
-import { getApiKey, setApiKey, syncAiUsage } from "./api/ai";
+import { getApiKey, setApiKey } from "./api/ai/settings";
+import { syncAiUsage } from "./api/ai/usage";
+import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "./accountDeletion";
 import { syncPushTokenIfGranted } from "./api/push";
 import UpdateBanner from "./components/UpdateBanner";
 import { AiQueueProvider } from "./aiQueue";
 import Snow from "./components/Snow";
 import FeedbackPrompt from "./components/FeedbackPrompt";
 import { showSnowOn } from "./snow";
-import Login from "./screens/Login";
-import Subjects, { DAILY_QUOTE } from "./screens/Subjects";
-import Trainer from "./screens/Trainer";
-import UseHub, { USE_SUBJECTS } from "./screens/UseHub";
-import OralBank from "./screens/OralBank";
-import OralTask from "./screens/OralTask";
-import WrittenTrainer from "./screens/WrittenTrainer";
-import SubjectHub from "./screens/SubjectHub";
-import NewNote from "./screens/NewNote";
-import NoteDetail from "./screens/NoteDetail";
-import Quiz from "./screens/Quiz";
-import Results from "./screens/Results";
-import Settings from "./screens/Settings";
-import Account from "./screens/Account";
-import Leaderboard from "./screens/Leaderboard";
-import Library from "./screens/Library";
-import TextbookReader from "./screens/TextbookReader";
-import UserProfile from "./screens/UserProfile";
-import Legal from "./screens/Legal";
-import Changelog from "./screens/Changelog";
-import GradeLab from "./screens/GradeLab";
-import NotFound from "./screens/NotFound";
-import { Check, Lock } from "lucide-react";
-import { TRAINER_LIST } from "./data/ege/trainers";
+import { DAILY_QUOTE } from "./data/quotes";
+import { GhostList, GhostNote, GhostQuiz } from "./components/Ghost";
+import {
+  Account, Changelog, Leaderboard, Legal, Library, Login, NewNote, NoteDetail, NotFound,
+  OralBank, OralTask, Quiz, Results, Settings, SubjectHub, Subjects, TextbookReader,
+  Trainer, UseHub, UserProfile, WrittenTrainer, prefetchAppPages,
+} from "./appPages";
 
-function titleFor(path) {
-  if (path === "/") return "Главная";
-  if (path === "/changelog") return "Что нового";
-  if (path === "/account") return "Аккаунт";
-  if (path === "/leaderboard") return "Лидерборд";
-  if (path === "/library") return "Библиотека";
-  if (path === "/settings") return "Настройки";
-  if (/\/subject\/.+\/quiz/.test(path)) return "Тест";
-  if (/\/subject\/.+\/new/.test(path)) return "Новый конспект";
-  if (/\/subject\//.test(path)) return "Предмет";
-  if (/\/note\/.+\/quiz/.test(path)) return "Тест";
-  if (/\/note\//.test(path)) return "Конспект";
-  if (/\/textbook\//.test(path)) return "Учебник";
-  if (/\/test\//.test(path)) return "Тест";
-  if (path === "/results") return "Результат";
-  if (/^\/user\//.test(path)) return "Профиль";
-  if (path === "/terms") return "Условия использования";
-  if (path === "/privacy") return "Конфиденциальность";
-  if (path === "/cookies") return "Политика cookies";
-  if (path === "/poem-teacher") return "Учитель стихов";
-  if (/^\/trainer\//.test(path) || /^\/ege\/[^/]+\/task-\d+\//.test(path)) {
-  const t = TRAINER_LIST.find((x) => path.endsWith(x.id) || path.includes(`/${x.id}/`) || path.startsWith(`/trainer/${x.id}/`));
-  return t?.title || "Тренажёр";
-}
-  if (/^\/ege\/english\/oral\//.test(path)) return "Устная часть";
-  if (/^\/ege\/english\/written\//.test(path)) return "Задание 37. Электронное письмо";
-if (/^\/ege\//.test(path)) {
-  const s = USE_SUBJECTS.find((x) => path.startsWith(`/ege/${x.id}`));
-  return s?.title || "ЕГЭ";
-}
-  if (path === "/login") return "";
-  return "Зубрилка";
-}
-
-function ConsentModal({ onAccept, onDecline, readTerms, readPrivacy, readCookies }) {
-  const { t } = useTheme();
-  const navigate = useNavigate();
-  const allRead = readTerms && readPrivacy && readCookies;
-  const docBtn = {
-    display: "flex",
-    alignItems: "center",
-    width: "100%",
-    padding: "12px 16px",
-    borderRadius: 14,
-    border: `1px solid ${t.border}`,
-    background: t.raised,
-    color: t.text,
-    fontSize: 14,
-    fontWeight: 600,
-    fontFamily: "inherit",
-    cursor: "pointer",
-    textAlign: "left",
-  };
-  const readBadge = {
-    width: 22,
-    height: 22,
-    borderRadius: 999,
-    background: t.invBg,
-    color: t.inv,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: "auto",
-    flexShrink: 0,
-  };
-  const docItem = (label, path, read) => (
-    <button className="press" onClick={() => navigate(path)} style={{ ...docBtn }}>
-      {label}
-      {read && (
-        <span style={readBadge}>
-          <Check size={14} strokeWidth={3} />
-        </span>
-      )}
-    </button>
-  );
-  return (
-    <Modal
-      open
-      onClose={() => {}}
-      allowClose={() => false}
-      maxWidth={360}
-      radius={24}
-      pad="26px 22px 20px"
-      zIndex={150}
-      backdrop="rgba(0,0,0,0.5)"
-      backdropPad="0 24px"
-    >
-      <div style={{ color: t.text, fontSize: 21, fontWeight: 700 }}>Добро пожаловать</div>
-      <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.45, marginTop: 10 }}>
-        Чтобы согласиться, прочитай все документы до конца.
-      </div>
-      <div style={{ margin: "18px 0" }}>
-        {docItem("Условия использования", "/terms", readTerms)}
-        <div style={{ marginTop: 8 }}>{docItem("Политика конфиденциальности", "/privacy", readPrivacy)}</div>
-        <div style={{ marginTop: 8 }}>{docItem("Политика cookies", "/cookies", readCookies)}</div>
-      </div>
-      <button
-        className="press"
-        onClick={onAccept}
-        disabled={!allRead}
-        style={{
-          width: "100%",
-          padding: "14px 0",
-          borderRadius: 999,
-          border: "none",
-          background: t.invBg,
-          color: t.inv,
-          fontSize: 15,
-          fontWeight: 600,
-          fontFamily: "inherit",
-          cursor: allRead ? "pointer" : "default",
-          opacity: allRead ? 1 : 0.4,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-        }}
-      >
-        Принимаю
-        {allRead && <Check size={16} strokeWidth={3} />}
-      </button>
-      <button
-        className="press"
-        onClick={onDecline}
-        style={{
-          width: "100%",
-          marginTop: 6,
-          padding: "10px 0",
-          borderRadius: 999,
-          border: "none",
-          background: "transparent",
-          color: t.danger,
-          fontSize: 14,
-          fontWeight: 600,
-          fontFamily: "inherit",
-          cursor: "pointer",
-        }}
-      >
-        Отклонить и удалить аккаунт
-      </button>
-    </Modal>
-  );
-}
-
-function GuestBlock() {
-  const { t } = useTheme();
-  const navigate = useNavigate();
-  return (
-    <div style={{ paddingTop: 48, textAlign: "center" }}>
-      <div
-        style={{
-          width: 60,
-          height: 60,
-          borderRadius: 20,
-          margin: "0 auto 18px",
-          background: t.raised,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Lock size={26} color={t.sub} />
-      </div>
-      <div style={{ color: t.text, fontSize: 17, fontWeight: 700 }}>Нужен аккаунт</div>
-      <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginTop: 8, padding: "0 24px" }}>
-        В гостевом режиме нельзя создавать конспекты и тесты. Зарегистрируйся — это бесплатно.
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center", marginTop: 24 }}>
-        <button
-          className="press"
-          onClick={async () => {
-            await signOut(auth).catch(() => {});
-            navigate("/login");
-          }}
-          style={{
-            padding: "14px 28px",
-            borderRadius: 999,
-            border: "none",
-            background: t.invBg,
-            color: t.inv,
-            fontSize: 15,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            cursor: "pointer",
-            minWidth: 220,
-          }}
-        >
-          Создать аккаунт
-        </button>
-        <button
-          className="press"
-          onClick={() => navigate("/library")}
-          style={{
-            padding: "12px 24px",
-            borderRadius: 999,
-            border: "none",
-            background: "transparent",
-            color: t.sub,
-            fontSize: 14,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            cursor: "pointer",
-          }}
-        >
-          Поролистать библиотеку
-        </button>
-      </div>
-    </div>
-  );
+// Пока грузится чанк ленивого экрана, показываем тот же скелетон, что и сам экран.
+// Форма совпадает, поэтому смена без скачка.
+function routeFallback(pathname) {
+  if (pathname === "/login") return null;
+  if (/\/quiz(\/|$)/.test(pathname) || /^\/(trainer\/|ege\/[^/]+\/task-\d+)/.test(pathname)) return <GhostQuiz />;
+  if (/^\/note\/[^/]+$/.test(pathname)) return <GhostNote />;
+  return <div style={{ paddingTop: 16 }}><GhostList count={4} /></div>;
 }
 
 function Shell() {
@@ -279,6 +64,11 @@ function Shell() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return undefined;
+    return prefetchAppPages();
+  }, [ready]);
+
+  useEffect(() => {
     if (!user) {
       setUserName("");
       setNameReady(true);
@@ -294,7 +84,7 @@ function Shell() {
         const stored = snap.exists() ? snap.data() : null;
         const patch = {};
         if (user.displayName && !stored?.name) patch.name = user.displayName;
-        if (user.photoURL && stored?.photo_url !== user.photoURL) patch.photo_url = user.photoURL;
+        if (user.photoURL && !stored?.photo_url) patch.photo_url = user.photoURL;
 
         // Ключ Polza: облако ↔ устройство
         const remoteKey = (stored?.polza_key || "").trim();
@@ -359,14 +149,7 @@ function Shell() {
   const [screenTitle, setScreenTitle] = useState(null);
   useEffect(() => onScreenTitle(setScreenTitle), []);
 
-  const [dir, setDir] = useState("fwd");
-  const [animKey, setAnimKey] = useState(0);
-  const [entered, setEntered] = useState(true);
-
-  const stagger = (delay) => ({
-    animation: `fadeUp 500ms ${EASE} both`,
-    animationDelay: `${delay}ms`,
-  });
+  const screenDir = location.state?.dir || "fwd";
 
   const resetDragVisual = () => {
     if (stageRef.current) {
@@ -544,13 +327,19 @@ function Shell() {
       confirmLabel: "Удалить",
       onConfirm: async () => {
         try {
-          await deleteUser(auth.currentUser);
-          await signOut(auth);
+          await deleteCurrentAccount();
           setConsentPending(false);
         } catch (e) {
+          if (e?.code === ACCOUNT_NEEDS_RELOGIN) {
+            alert(
+              "Для удаления аккаунта нужен свежий вход. Выйди из аккаунта, войди снова и повтори удаление.",
+              { title: "Нужно войти заново" }
+            );
+            return;
+          }
           alert(
-            e?.code === "auth/requires-recent-login"
-              ? "Для удаления аккаунта нужно заново войти."
+            e?.accountDataDeleted
+              ? "Данные удалены, но удалить вход не удалось. Выйди и войди снова, затем повтори удаление."
               : "Не удалось удалить аккаунт: " + (e?.message ?? "")
           );
         }
@@ -561,129 +350,13 @@ function Shell() {
   useEffect(() => {
     rememberTab(location.pathname);
     resetDragVisual();
-    setDir((location.state?.dir) || "fwd");
-    setEntered(false);
-    setAnimKey((k) => k + 1);
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setEntered(true));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
   }, [location.pathname]);
 
-  const splash = (title, sub) => (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 300,
-        background: t.bg,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 4,
-        padding: "0 32px",
-        textAlign: "center",
-      }}
-    >
-      <img
-        src="/favicon.png"
-        alt="Зубрилка"
-        width={72}
-        height={72}
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: 20,
-          objectFit: "cover",
-          marginBottom: 20,
-          display: "block",
-        }}
-      />
-      <div style={{ color: t.text, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em" }}>
-        {title}
-      </div>
-      <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>
-        {sub}
-      </div>
-      <div style={{ width: 24, height: 24, marginTop: 24 }}>
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            borderRadius: 999,
-            border: `2.5px solid ${t.border}`,
-            borderTopColor: t.invBg,
-            animation: "spin 800ms linear infinite",
-          }}
-        />
-      </div>
-    </div>
-  );
-
-  if (!ready) return splash("Зубрилка", "Загружаем…");
+  if (!ready) return <SplashScreen t={t} title="Зубрилка" sub="Загружаем…" />;
   if (!user && location.pathname !== "/login") return <Navigate to="/login" replace />;
   if (user && location.pathname === "/login") return <Navigate to="/" replace />;
 
   const showBoot = !!user && bootPhase !== 2;
-  const bootOverlay = (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 300,
-        background: t.bg,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 4,
-        padding: "0 32px",
-        textAlign: "center",
-        pointerEvents: bootPhase === 1 ? "none" : "auto",
-        animation: bootPhase === 1 ? `fadeUpOut 380ms ${EASE} forwards` : undefined,
-      }}
-    >
-      <img
-        src="/favicon.png"
-        alt="Зубрилка"
-        width={72}
-        height={72}
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: 20,
-          objectFit: "cover",
-          marginBottom: 20,
-          display: "block",
-          animation: `fadeUp 500ms ${EASE} both`,
-        }}
-      />
-      <div style={{ color: t.text, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", ...stagger(70) }}>
-        {userName ? `Привет, ${userName}!` : "Привет!"}
-      </div>
-      <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, ...stagger(140) }}>
-        Собираем твои конспекты и тесты…
-      </div>
-      <div style={{ width: 24, height: 24, marginTop: 24, ...stagger(210) }}>
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            borderRadius: 999,
-            border: `2.5px solid ${t.border}`,
-            borderTopColor: t.invBg,
-            animation: "spin 800ms linear infinite",
-          }}
-        />
-      </div>
-    </div>
-  );
-
   return (
     <div
       style={{
@@ -786,7 +459,7 @@ function Shell() {
               title={screenTitle || titleFor(location.pathname)}
               right={location.pathname === "/" ? DAILY_QUOTE : undefined}
               onBack={
-                /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/ege\/|\/poem-teacher|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)
+                /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/ege\/|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)
                   ? async () => {
                       if (!(await confirmLeaveQuiz())) return;
                       if (runScreenBack()) return;
@@ -798,12 +471,14 @@ function Shell() {
               }
             />
           )}
-          <ScreenTransition animKey={animKey} entered={entered} dir={dir}>
+          <ScreenTransition key={location.pathname} dir={screenDir}>
+            <Suspense fallback={routeFallback(location.pathname)}>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/" element={<Subjects />} />
               <Route path="/changelog" element={<Changelog />} />
-              <Route path="/poem-teacher" element={<Navigate to="/" replace />} />
+              <Route path="/ege/math-profile/task-13" element={<Trainer slug="math-equations" />} />
+              <Route path="/ege/math-profile/task-15" element={<Trainer slug="math-inequalities" />} />
               <Route path="/ege/:subject/:task/:slug/:level" element={<Trainer />} />
               <Route path="/ege/:subject/:task/:slug" element={<Trainer />} />
               <Route path="/trainer/:slug/:level" element={<Trainer />} />
@@ -824,17 +499,17 @@ function Shell() {
               <Route path="/note/:noteId/quiz" element={isGuest ? <GuestBlock /> : <Quiz />} />
               <Route path="/textbook/:id" element={<TextbookReader />} />
               <Route path="/test/:testId/quiz/:mode" element={<Quiz />} />
-              <Route path="/results" element={isGuest ? <GuestBlock /> : <Results />} />
+              <Route path="/results" element={<Results />} />
               <Route path="/user/:userId" element={<UserProfile />} />
               <Route path="/terms" element={<Legal doc="terms" />} />
-              {import.meta.env.DEV && <Route path="/grade-lab" element={<GradeLab />} />}
               <Route path="/privacy" element={<Legal doc="privacy" />} />
               <Route path="/cookies" element={<Legal doc="cookies" />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </Suspense>
           </ScreenTransition>
           {user && !legalPath && !inOralTask && <BottomNav confirmLeave={confirmLeaveQuiz} />}
-          <BackToTop screenKey={animKey} />
+          <BackToTop screenKey={location.pathname} />
           {user && !legalPath && <UpdateBanner />}
         </div>
         {snowEnabled && showSnowOn(location.pathname) && <Snow />}
@@ -848,7 +523,7 @@ function Shell() {
           />
         )}
         {feedbackOpen && <FeedbackPrompt onClose={() => setFeedbackOpen(false)} />}
-        {showBoot && createPortal(bootOverlay, document.body)}
+        {showBoot && createPortal(<BootScreen t={t} userName={userName} bootPhase={bootPhase} />, document.body)}
       </div>
     </div>
   );

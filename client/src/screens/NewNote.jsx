@@ -15,7 +15,9 @@ import { parseTextbookLinks } from "../textbookPage";
 import { createNote } from "../api/firestore";
 import { ocrNotePhotos, ocrTextbookPages, structureNote, SUMMARY_SIZES } from "../api/backend";
 import { classifyAttachFile, extractPdfText, extractPdfPagesText, renderPdfPages, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../api/files";
-import { onAIStatus, aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
+import { onAIStatus } from "../api/ai/diagnostics";
+import { aiUsedToday } from "../api/ai/usage";
+import { AI_DAILY_LIMIT } from "../api/ai/config";
 
 const WORK_PHRASES = [
   "Читаю между строк…",

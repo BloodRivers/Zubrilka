@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { signOut, deleteUser } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { Download, Upload, Camera, Pencil, ChevronRight, Trophy } from "lucide-react";
 import { auth } from "../firebase";
 import { useTheme } from "../theme/ThemeContext";
@@ -8,9 +8,14 @@ import { useAlert } from "../components/Alert";
 import { plural } from "../utils";
 import { Bone, useGhostHold } from "../components/Ghost";
 import Avatar from "../components/Avatar";
-import { getUserProfile, updateUserProfile, syncLeaderboardEntry, exportUserData, importUserData, deleteAllUserData, countPublishedContent, listResults } from "../api/firestore";
+import { exportUserData, importUserData } from "../api/firestore";
+import { getUserProfile, updateUserProfile } from "../api/firestore/profile";
+import { syncLeaderboardEntry, countPublishedContent } from "../api/firestore/library";
+import { listResults } from "../api/firestore/results";
 import { weeklyStats } from "../progress";
 import { downscaleImageFile } from "../api/files";
+import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "../accountDeletion";
+import { getCachedScreen, setCachedScreen } from "../screenCache";
 
 const row = (t) => ({
   padding: "14px 16px",
@@ -74,11 +79,13 @@ export default function Account() {
   const { t } = useTheme();
   const { alert } = useAlert();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [profile, setProfile] = useState(null);
-  const [ready, setReady] = useState(false);
-  const [stats, setStats] = useState(null);
-  const [weekly, setWeekly] = useState({ tests: 0, accuracy: 0 });
+  const cacheKey = `account:${auth.currentUser?.uid || "guest"}`;
+  const cached = getCachedScreen(cacheKey);
+  const [name, setName] = useState(() => cached?.profile?.name || auth.currentUser?.displayName || "");
+  const [profile, setProfile] = useState(() => cached?.profile ?? null);
+  const [ready, setReady] = useState(Boolean(cached));
+  const [stats, setStats] = useState(() => cached?.stats ?? null);
+  const [weekly, setWeekly] = useState(() => cached?.weekly ?? { tests: 0, accuracy: 0 });
   const [photoBusy, setPhotoBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const showGhost = useGhostHold(!ready);
@@ -86,24 +93,38 @@ export default function Account() {
   const importRef = useRef(null);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
         const me = await getUserProfile().catch(() => null);
-        setProfile(me || {});
-        setName(me?.name || auth.currentUser?.displayName || "");
+        if (!active) return;
+        if (me) {
+          setProfile(me);
+          setName(me.name || auth.currentUser?.displayName || "");
+        } else if (!getCachedScreen(cacheKey)) {
+          setProfile({});
+          setName(auth.currentUser?.displayName || "");
+        }
         const [st, results] = await Promise.all([
           countPublishedContent().catch(() => null),
           listResults().catch(() => []),
         ]);
-        setStats(st);
-        setWeekly(weeklyStats(results));
+        if (!active) return;
+        if (st !== null) setStats(st);
+        if (Array.isArray(results)) setWeekly(weeklyStats(results));
       } catch {
-        setProfile({});
+        if (active && !getCachedScreen(cacheKey)) setProfile({});
       } finally {
-        setReady(true);
+        if (active) setReady(true);
       }
     })();
+    return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    setCachedScreen(cacheKey, { profile, stats, weekly });
+  }, [ready, profile, stats, weekly, cacheKey]);
 
   useEffect(() => {
     const id = setTimeout(async () => {
@@ -189,13 +210,18 @@ export default function Account() {
       confirmLabel: "Удалить",
       onConfirm: async () => {
         try {
-          await deleteAllUserData();
-          await deleteUser(auth.currentUser);
-          await signOut(auth);
+          await deleteCurrentAccount();
         } catch (e) {
+          if (e?.code === ACCOUNT_NEEDS_RELOGIN) {
+            alert(
+              "Для удаления аккаунта нужен свежий вход. Выйди из аккаунта, войди снова и повтори удаление.",
+              { title: "Нужно войти заново" }
+            );
+            return;
+          }
           alert(
-            e?.code === "auth/requires-recent-login"
-              ? "Для удаления аккаунта нужно заново войти."
+            e?.accountDataDeleted
+              ? "Данные удалены, но удалить вход не удалось. Выйди и войди снова, затем повтори удаление."
               : "Не удалось удалить аккаунт: " + (e?.message ?? "")
           );
         }
@@ -349,7 +375,7 @@ export default function Account() {
         }}
       >
         Экспорт данных
-        <Download size={16} color={t.sub} />
+        <Upload size={16} color={t.sub} />
       </button>
       <input
         ref={importRef}
@@ -376,7 +402,7 @@ export default function Account() {
         }}
       >
         Импорт данных
-        <Upload size={16} color={t.sub} />
+        <Download size={16} color={t.sub} />
       </button>
 
       <div style={sectionTitle(t)}>Опасная зона</div>

@@ -10,175 +10,23 @@ import {
   doc,
   getCountFromServer,
   serverTimestamp,
-  orderBy,
   writeBatch,
   runTransaction,
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
-import { averageResultsByTest } from "../components/ResultCard";
 import { nextReview, nextStreak } from "../progress";
-import { remapDoc, validateImport } from "../importData";
+import { remapDoc, sanitizeProfileForExport, validateImport } from "../importData";
 import { exportMathBoards, importMathBoards } from "../mathBoardStore";
+import { batchDelete, meta, ownResultsRefsForTests, uid } from "./firestore/core";
+import { getUserProfile } from "./firestore/profile";
+import { syncLeaderboardEntry } from "./firestore/library";
 
-const uid = () => {
-  const u = auth.currentUser?.uid;
-  if (!u) throw new Error("Не авторизован: войди в аккаунт");
-  return u;
-};
-
-function usageDayKey(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-export async function createUserProfile({ name, email, photo_url }) {
-  return setDoc(doc(db, "users", uid()), {
-    name: name || "",
-    email: email || "",
-    photo_url: photo_url || null,
-    created_at: serverTimestamp(),
-  });
-}
-
-export async function getUserProfile() {
-  const snap = await getDoc(doc(db, "users", uid()));
-  return snap.exists() ? snap.data() : null;
-}
-
-export async function claimFeedbackPrompt() {
-  const ref = doc(db, "users", uid());
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const profile = snap.exists() ? snap.data() : null;
-    if (Number(profile?.streak?.days) <= 1 || profile?.feedback_prompted_at) return false;
-    tx.set(ref, { feedback_prompted_at: serverTimestamp() }, { merge: true });
-    return true;
-  });
-}
-
-export async function submitAnonymousFeedback(rating) {
-  const value = Number(rating);
-  if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error("Rating must be between 1 and 5");
-  return addDoc(collection(db, "feedback"), { rating: value, created_at: serverTimestamp() });
-}
-
-/** Спорная проверка задания 13: картинка, ответ модели и нажатие «Это не ошибка». */
-export async function saveMathCheckReport({ item, result, imageDataUrl }) {
-  return addDoc(collection(db, "math_check_reports"), {
-    owner_id: uid(),
-    item_id: item?.id ?? null,
-    equation: item?.equation || "",
-    interval: item?.interval || "",
-    reference: item?.reference || "",
-    image_data_url: imageDataUrl || "",
-    result: JSON.parse(JSON.stringify(result || {})),
-    created_at: serverTimestamp(),
-  });
-}
-
-export async function getMathSolvedCloud(namespace = "equation") {
-  const userId = auth.currentUser?.uid;
-  if (!userId) return {};
-  const snap = await getDocs(collection(db, "users", userId, "math_solved"));
-  const solved = {};
-  snap.forEach((mark) => {
-    if (!mark.data().solved) return;
-    const prefix = `${namespace}:`;
-    const itemId = mark.id.startsWith(prefix) ? mark.id.slice(prefix.length) : null;
-    if (itemId) solved[itemId] = 1;
-  });
-  return solved;
-}
-
-export async function saveMathSolvedCloud(itemId, namespace = "equation") {
-  const userId = auth.currentUser?.uid;
-  if (!userId || !itemId) return;
-  await setDoc(doc(db, "users", userId, "math_solved", `${namespace}:${itemId}`), {
-    solved: true,
-    updated_at: serverTimestamp(),
-  });
-}
-
-export async function updateUserProfile({ name, photo_url, polza_key, fcm_token, push_enabled }) {
-  const patch = {};
-  if (name !== undefined) patch.name = name;
-  if (photo_url !== undefined) patch.photo_url = photo_url;
-  if (polza_key !== undefined) patch.polza_key = polza_key || "";
-  if (fcm_token !== undefined) patch.fcm_token = fcm_token || null;
-  if (push_enabled !== undefined) patch.push_enabled = Boolean(push_enabled);
-  return setDoc(doc(db, "users", uid()), patch, { merge: true });
-}
-
-/** Сохранить FCM-токен текущего пользователя. */
-export async function saveFcmToken(token) {
-  if (!token) return;
-  return setDoc(
-    doc(db, "users", uid()),
-    {
-      fcm_token: token,
-      push_enabled: true,
-      fcm_updated_at: serverTimestamp(),
-    },
-    { merge: true }
-  );
-}
-
-/** Текущий дневной счётчик ИИ-запросов пользователя. */
-export async function fetchAiUsage() {
-  const day = usageDayKey();
-  const snap = await getDoc(doc(db, "users", uid()));
-  const usage = snap.data()?.ai_usage || {};
-  const count = usage.day === day ? Number(usage.count) || 0 : 0;
-  return { day, count };
-}
-
-/**
- * Резервирует 1 ИИ-запрос на сегодня (транзакция).
- * @param {number} limit
- * @returns {Promise<number>} новое значение count
- */
-export async function consumeAiQuota(limit = 20) {
-  const ref = doc(db, "users", uid());
-  const day = usageDayKey();
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const data = snap.exists() ? snap.data() : {};
-    const usage = data.ai_usage || {};
-    const count = usage.day === day ? Number(usage.count) || 0 : 0;
-    if (count >= limit) {
-      throw new Error(`Лимит на сегодня: ${limit} запросов к ИИ. Завтра снова можно.`);
-    }
-    const next = count + 1;
-    tx.set(ref, { ai_usage: { day, count: next } }, { merge: true });
-    return next;
-  });
-}
-
-const meta = () => ({
-  owner_id: uid(),
-  shared_with: [],
-  created_at: serverTimestamp(),
-});
-
-const at = (c) =>
-  query(collection(db, c), where(c === "test_results" ? "user_id" : "owner_id", "==", uid()));
-
-async function ownResultsRefsForTests(testIds) {
-  if (!testIds.length) return [];
-  const ids = new Set(testIds);
-  const snap = await getDocs(query(collection(db, "test_results"), where("user_id", "==", uid())));
-  return snap.docs.filter((d) => ids.has(d.data().test_id)).map((d) => d.ref);
-}
-
-async function batchDelete(refs) {
-  for (let i = 0; i < refs.length; i += 450) {
-    const batch = writeBatch(db);
-    refs.slice(i, i + 450).forEach((r) => batch.delete(r));
-    await batch.commit();
-  }
-}
+export * from "./firestore/profile";
+export * from "./firestore/aiQuota";
+export * from "./firestore/mathProgress";
+export * from "./firestore/results";
+export * from "./firestore/egeResults";
+export * from "./firestore/library";
 
 export async function listSubjects() {
   const q = query(collection(db, "subjects"), where("owner_id", "==", uid()));
@@ -208,8 +56,9 @@ export async function deleteSubject(id) {
     // ponytail: A test spanning notes in two subjects dies with either subject — acceptable.
     return t.subject_id === id || (t.note_ids || []).some((nid) => noteSet.has(nid));
   });
+  const testIds = tests.map((d) => d.id);
 
-  const resultRefs = await ownResultsRefsForTests(tests.map((d) => d.id));
+  const resultRefs = await ownResultsRefsForTests(testIds);
 
   const batch = writeBatch(db);
   batch.delete(doc(db, "subjects", id));
@@ -217,6 +66,10 @@ export async function deleteSubject(id) {
   tests.forEach((d) => batch.delete(d.ref));
   await batch.commit();
   await batchDelete(resultRefs);
+  await Promise.all([
+    removeReviewsForTests(testIds).catch(() => {}),
+    syncLeaderboardEntry().catch(() => {}),
+  ]);
 }
 
 export async function getSubject(id) {
@@ -387,13 +240,18 @@ export async function setNotePublic(id, isPublic, subjectName) {
 export async function deleteNote(id) {
   const ts = await getDocs(query(collection(db, "tests"), where("owner_id", "==", uid())));
   const tests = ts.docs.filter((d) => (d.data().note_ids || []).includes(id));
-  const resultRefs = await ownResultsRefsForTests(tests.map((d) => d.id));
+  const testIds = tests.map((d) => d.id);
+  const resultRefs = await ownResultsRefsForTests(testIds);
 
   const batch = writeBatch(db);
   batch.delete(doc(db, "notes", id));
   tests.forEach((d) => batch.delete(d.ref));
   await batch.commit();
   await batchDelete(resultRefs);
+  await Promise.all([
+    removeReviewsForTests(testIds).catch(() => {}),
+    syncLeaderboardEntry().catch(() => {}),
+  ]);
 }
 
 export async function saveTest({ note_ids, type, questions, modes, quizlet, match, written, subject_id, title, size, variants, variant_count, difficulty }) {
@@ -447,10 +305,33 @@ export async function updateTest(id, { title, public: isPublic }) {
 export async function deleteTest(id) {
   await deleteDoc(doc(db, "tests", id));
   await batchDelete(await ownResultsRefsForTests([id]));
+  await Promise.all([
+    removeReviewsForTests([id]).catch(() => {}),
+    syncLeaderboardEntry().catch(() => {}),
+  ]);
+}
+
+async function removeReviewsForTests(testIds) {
+  const ids = [...new Set((testIds || []).filter(Boolean))];
+  if (!ids.length) return;
+  const ref = doc(db, "users", uid());
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const reviews = { ...(snap.data().reviews || {}) };
+    let changed = false;
+    for (const id of ids) {
+      if (Object.prototype.hasOwnProperty.call(reviews, id)) {
+        delete reviews[id];
+        changed = true;
+      }
+    }
+    if (changed) tx.set(ref, { reviews }, { merge: true });
+  });
 }
 
 /** Планирует следующее повторение и обновляет серию в профиле. */
-export async function recordReview({ test_id, score, total, weak_topics, title, subject_id }) {
+async function recordReview({ test_id, score, total, weak_topics, title, subject_id }) {
   if (!test_id) return null;
   const ref = doc(db, "users", uid());
   const result = { score, total, weak_topics, title, subject_id };
@@ -516,25 +397,6 @@ export async function saveTestResult({
   return ref;
 }
 
-export async function listResults() {
-  try {
-    const q = query(
-      collection(db, "test_results"),
-      where("user_id", "==", uid()),
-      orderBy("created_at", "desc")
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch {
-    // Пока нет composite-индекса — сортируем на клиенте
-    const q = query(collection(db, "test_results"), where("user_id", "==", uid()));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-  }
-}
-
 export async function getTest(id) {
   const snap = await getDoc(doc(db, "tests", id));
   return snap.exists() ? { id, ...snap.data() } : null;
@@ -551,76 +413,7 @@ function testTypeOk(t) {
 }
 
 /** Все тесты текущего пользователя. */
-/** Результат устного задания ЕГЭ (last write wins per task+variant). */
-export async function saveOralResult({ task, variant_id, score, max }) {
-  const u = uid();
-  return setDoc(doc(db, "oral_results", `${u}_${task}_${variant_id}`), {
-    user_id: u,
-    task: Number(task),
-    variant_id,
-    score: Number(score) || 0,
-    max: Number(max) || 0,
-    created_at: serverTimestamp(),
-  });
-}
-
-export async function listOralResults() {
-  const q = query(collection(db, "oral_results"), where("user_id", "==", uid()));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
-/** Written EGE task result (last write wins per task+variant). */
-export async function saveWrittenResultDoc(rec) {
-  const u = uid();
-  const task = Number(rec.task);
-  const variant_id = rec.variant_id;
-  return setDoc(doc(db, "written_results", `${u}_${task}_${variant_id}`), {
-    user_id: u,
-    task,
-    variant_id,
-    photos: Number(rec.photos) || 0,
-    photoHash: String(rec.photoHash || ""),
-    total: Number.isFinite(rec.total) ? Number(rec.total) : null,
-    maxTotal: Number.isFinite(rec.maxTotal) ? Number(rec.maxTotal) : 6,
-    transcript: rec.transcript || "",
-    wordCount: Number.isFinite(rec.wordCount) ? Number(rec.wordCount) : null,
-    errors: Array.isArray(rec.errors) ? rec.errors : null,
-    marks: Array.isArray(rec.marks) ? rec.marks : [],
-    whys: Array.isArray(rec.whys) ? rec.whys : [],
-    criteria: Array.isArray(rec.criteria) ? rec.criteria : [],
-    created_at: serverTimestamp(),
-  });
-}
-
-export async function deleteWrittenResultDoc(task, variant_id) {
-  return deleteDoc(doc(db, "written_results", `${uid()}_${Number(task)}_${variant_id}`));
-}
-
-export async function loadWrittenResults() {
-  const q = query(collection(db, "written_results"), where("user_id", "==", uid()));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
-/** Прогресс устных заданий: список пройденных id вариантов на (пользователь, задание). */
-export async function loadOralDone(task) {
-  const u = uid();
-  const snap = await getDoc(doc(db, "oral_progress", `${u}_${task}`));
-  return Array.isArray(snap.data()?.done_ids) ? snap.data().done_ids : [];
-}
-
-export async function markOralDone(task, ids) {
-  const u = uid();
-  return setDoc(doc(db, "oral_progress", `${u}_${task}`), {
-    user_id: u,
-    task: Number(task),
-    done_ids: [...ids],
-    updated_at: serverTimestamp(),
-  });
-}
-
-export async function listOwnedTests() {
+async function listOwnedTests() {
   const q = query(collection(db, "tests"), where("owner_id", "==", uid()));
   const snap = await getDocs(q);
   return mapTestDocs(snap).filter(testTypeOk);
@@ -654,17 +447,14 @@ export async function listTestsForSubject(subjectId, noteIds = []) {
   });
 }
 
-export async function findTestForNotes(ids) {
-  const list = await listTestsForNotes(ids);
-  return list[0] || null;
-}
-
 /** Копия чужого публичного теста себе в предмет. */
 export async function copyTestToSubject(test, subjectId) {
   if (!test?.id) throw new Error("Нет теста");
   if (!subjectId) throw new Error("Выбери предмет");
   return addDoc(collection(db, "tests"), {
-    note_ids: [],
+    // Сохраняем исходные id: если конспекты публичные, письменная проверка
+    // сможет прочитать их по правилам. Недоступный конспект обработает Quiz.
+    note_ids: Array.isArray(test.note_ids) ? [...test.note_ids] : [],
     owner_id: uid(),
     type: test.type || "mixed",
     modes: test.modes || ["single"],
@@ -689,91 +479,6 @@ export async function copyTestToSubject(test, subjectId) {
   });
 }
 
-export async function listPublicNotes() {
-  const q = query(collection(db, "notes"), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
-
-export async function listPublicTests() {
-  const q = query(collection(db, "tests"), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
-
-/** Публичные тесты, связанные с конспектом (note_ids содержит id). */
-export async function listPublicTestsForNote(noteId) {
-  if (!noteId) return [];
-  const all = await listPublicTests();
-  return all.filter((t) => (t.note_ids || []).includes(noteId));
-}
-
-export async function listAllUsers() {
-  const snap = await getDocs(collection(db, "users"));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
-export async function getUserProfileById(userId) {
-  const snap = await getDoc(doc(db, "users", userId));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-}
-
-export async function countPublishedContent() {
-  const myUid = uid();
-  const [notesSnap, testsSnap] = await Promise.all([
-    getDocs(query(collection(db, "notes"), where("owner_id", "==", myUid), where("public", "==", true))),
-    getDocs(query(collection(db, "tests"), where("owner_id", "==", myUid), where("public", "==", true))),
-  ]);
-  return { notes: notesSnap.size, tests: testsSnap.size };
-}
-
-export async function listPublicNotesByUser(userId) {
-  const q = query(collection(db, "notes"), where("owner_id", "==", userId), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
-
-export async function listPublicTestsByUser(userId) {
-  const q = query(collection(db, "tests"), where("owner_id", "==", userId), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
-
-export async function listAllResults() {
-  const snap = await getDocs(collection(db, "test_results"));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
-/** Публичная строка лидерборда: только имя, фото и суммарные результаты. */
-export async function syncLeaderboardEntry() {
-  const u = uid();
-  if (auth.currentUser?.isAnonymous) return;
-  const [profile, results] = await Promise.all([getUserProfile().catch(() => null), listResults()]);
-  const average = averageResultsByTest(results);
-  await setDoc(doc(db, "leaderboard", u), {
-    user_id: u,
-    name: profile?.name || auth.currentUser?.displayName || "",
-    photo_url: profile?.photo_url || auth.currentUser?.photoURL || "",
-    correct: average.reduce((sum, r) => sum + (r.score || 0), 0),
-    total: average.reduce((sum, r) => sum + (r.total || 0), 0),
-    tests: average.length,
-    updated_at: serverTimestamp(),
-  });
-}
-
-export async function listLeaderboard() {
-  const snap = await getDocs(collection(db, "leaderboard"));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
-
 export async function exportUserData() {
   const subjects = await listSubjects();
   const notes = [];
@@ -783,7 +488,7 @@ export async function exportUserData() {
   const ts = await getDocs(at("tests"));
   const rs = await getDocs(at("test_results"));
   return {
-    profile: await getUserProfile(),
+    profile: sanitizeProfileForExport(await getUserProfile()),
     subjects,
     notes,
     tests: ts.docs.map((d) => ({ id: d.id, ...d.data() })),
@@ -793,21 +498,36 @@ export async function exportUserData() {
 }
 
 export async function deleteAllUserData() {
-  const subjects = await listSubjects();
-  const notes = [];
-  for (const s of subjects) notes.push(...(await listNotes(s.id)));
-  const ts = await getDocs(at("tests"));
-  const tests = ts.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const rs = await getDocs(at("test_results"));
-  const results = rs.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const batch = writeBatch(db);
-  batch.delete(doc(db, "users", uid()));
-  batch.delete(doc(db, "leaderboard", uid()));
-  subjects.forEach((s) => batch.delete(doc(db, "subjects", s.id)));
-  notes.forEach((n) => batch.delete(doc(db, "notes", n.id)));
-  tests.forEach((t) => batch.delete(doc(db, "tests", t.id)));
-  results.forEach((r) => batch.delete(doc(db, "test_results", r.id)));
-  return batch.commit();
+  const myUid = uid();
+  const refs = [];
+  let textbookIds = [];
+  const addQuery = async (collectionName, field) => {
+    const snap = await getDocs(query(collection(db, collectionName), where(field, "==", myUid)));
+    snap.forEach((d) => refs.push(d.ref));
+    return snap.docs;
+  };
+
+  // Всё, что принадлежит пользователю и читается по owner_id.
+  for (const collectionName of ["subjects", "textbooks", "notes", "tests", "math_check_reports"]) {
+    const docs = await addQuery(collectionName, "owner_id");
+    if (collectionName === "textbooks") textbookIds = docs.map((d) => d.id);
+  }
+  // Результаты и прогресс хранят user_id, а не owner_id.
+  for (const collectionName of ["test_results", "oral_results", "oral_progress", "written_results"]) {
+    await addQuery(collectionName, "user_id");
+  }
+  // Удаление родительского документа не удаляет подколлекции Firestore.
+  for (const collectionName of ["math_boards", "math_solved"]) {
+    const snap = await getDocs(collection(db, "users", myUid, collectionName));
+    snap.forEach((d) => refs.push(d.ref));
+  }
+
+  refs.push(doc(db, "leaderboard", myUid));
+  // Профиль удаляем последним: при обрыве связи его ещё можно прочитать
+  // и повторить очистку.
+  refs.push(doc(db, "users", myUid));
+  await batchDelete(refs);
+  return { textbookIds };
 }
 
 function importedTime(raw) {

@@ -2,8 +2,29 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["public/pdfjs-wasm/"],
   "plugins": ["react", "oxc"],
+  "env": {
+    "browser": true,
+    "builtin": true
+  },
+  "overrides": [
+    {
+      "files": ["vite.config.js", "test/**/*.mjs"],
+      "env": { "node": true, "builtin": true }
+    },
+    {
+      "files": ["public/sw.js"],
+      "env": { "serviceworker": true, "builtin": true },
+      "globals": { "firebase": "readonly" }
+    },
+    {
+      "files": ["public/pyodide-worker.js"],
+      "env": { "worker": true, "builtin": true },
+      "globals": { "loadPyodide": "readonly" }
+    }
+  ],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "no-undef": "error"
   }
 }

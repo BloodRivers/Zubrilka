@@ -45,22 +45,27 @@ export function imagePixels(obj) {
  * @param {Uint8Array} bytes содержимое PDF
  */
 export async function pdfImagesFrom(bytes) {
-  const pdf = await getDocument({ data: bytes, disableFontFace: true, useSystemFonts: true }).promise;
-  const seen = new Set();
-  const out = [];
-  for (let i = 1; i <= pdf.numPages && out.length < MAX_RAW; i++) {
-    const page = await pdf.getPage(i);
-    const list = await page.getOperatorList();
-    for (let k = 0; k < list.fnArray.length && out.length < MAX_RAW; k++) {
-      if (list.fnArray[k] !== OPS.paintImageXObject) continue;
-      const name = list.argsArray[k]?.[0];
-      if (!name || seen.has(name)) continue;
-      seen.add(name);
-      const px = imagePixels(page.objs.get(name));
-      if (!px || !worthKeeping(px.width, px.height)) continue;
-      out.push({ name: `стр. ${i}`, ...px });
+  const task = getDocument({ data: bytes, disableFontFace: true, useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    const seen = new Set();
+    const out = [];
+    for (let i = 1; i <= pdf.numPages && out.length < MAX_RAW; i++) {
+      const page = await pdf.getPage(i);
+      const list = await page.getOperatorList();
+      for (let k = 0; k < list.fnArray.length && out.length < MAX_RAW; k++) {
+        if (list.fnArray[k] !== OPS.paintImageXObject) continue;
+        const name = list.argsArray[k]?.[0];
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        const px = imagePixels(page.objs.get(name));
+        if (!px || !worthKeeping(px.width, px.height)) continue;
+        out.push({ name: `стр. ${i}`, ...px });
+      }
+      page.cleanup();
     }
-    page.cleanup();
+    return out;
+  } finally {
+    task.destroy().catch(() => {});
   }
-  return out;
 }

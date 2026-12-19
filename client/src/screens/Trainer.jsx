@@ -15,8 +15,10 @@ import InformaticsTask2Trainer from "./InformaticsTask2Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
 import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
 
-export default function Trainer() {
-  const { slug, level } = useParams();
+export default function Trainer({ slug: slugProp }) {
+  const params = useParams();
+  const slug = slugProp || params.slug;
+  const { level } = params;
   if (slug === "paronyms") return <ParonymsTrainer />;
   if (slug === "pronouns") return <PronounsTrainer level={level} />;
   if (slug === "adverbs") return <AdverbsTrainer level={level} />;

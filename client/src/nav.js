@@ -2,21 +2,13 @@ export const TAB_ROOTS = ["/", "/library", "/settings", "/account"];
 
 const RETURN_KEY = "zubrilka:returnTo";
 let quizActive = false;
-const quizListeners = new Set();
 
 export function setQuizActive(v) {
   quizActive = Boolean(v);
-  for (const fn of quizListeners) fn(quizActive);
 }
 
 export function isQuizActive() {
   return quizActive;
-}
-
-export function onQuizActive(fn) {
-  quizListeners.add(fn);
-  fn(quizActive);
-  return () => quizListeners.delete(fn);
 }
 
 export function setReturnTo(path) {
@@ -28,15 +20,9 @@ export function peekReturnTo() {
   return sessionStorage.getItem(RETURN_KEY);
 }
 
-export function consumeReturnTo() {
-  const p = peekReturnTo();
-  sessionStorage.removeItem(RETURN_KEY);
-  return p;
-}
-
 export function tabOf(pathname) {
   if (pathname.startsWith("/library") || pathname.startsWith("/trainer") || pathname.startsWith("/ege") || pathname.startsWith("/user")) return "/library";
-  if (pathname.startsWith("/textbook") || pathname.startsWith("/poem-teacher")) return "/";
+  if (pathname.startsWith("/textbook")) return "/";
   if (pathname.startsWith("/settings")) return "/settings";
   if (pathname.startsWith("/account") || pathname === "/leaderboard") return "/account";
   if (
@@ -75,7 +61,6 @@ export function resumeTab(root) {
 export function backOf(pathname, state) {
   if (state?.from) return state.from;
   if (pathname === "/changelog") return "/";
-  if (pathname.startsWith("/poem-teacher")) return "/";
   if (pathname === "/leaderboard") return "/account";
   const ret = peekReturnTo();
   if (ret && /^\/(note|test|results)/.test(pathname)) return ret;
@@ -85,7 +70,8 @@ export function backOf(pathname, state) {
   if (noteQuiz) return `/note/${noteQuiz[1]}`;
 
   if (/^\/trainer\//.test(pathname)) return resumeTab("/library") ?? "/library";
-  if (/^\/ege\/[^/]+\/task-\d+\//.test(pathname)) return "/ege/russian";
+  const egeTask = pathname.match(/^\/ege\/([^/]+)\/task-\d+(?:\/|$)/);
+  if (egeTask) return `/ege/${egeTask[1]}`;
   if (/^\/textbook\//.test(pathname)) return resumeTab("/") ?? "/";
   const writtenTask = pathname.match(/^\/ege\/english\/written\/(\d+)\/[^/]+/);
   if (writtenTask) return `/ege/english/written/${writtenTask[1]}`;

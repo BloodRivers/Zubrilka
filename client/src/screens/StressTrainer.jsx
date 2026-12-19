@@ -12,6 +12,8 @@ import { TRAINER_LIST } from "../data/ege/trainers";
 
 import { WORD_BANK } from "../data/ege/russian/task-4/bank.js";
 
+const VOWELS = "аеёиоуыэюя";
+const TOTAL = WORD_BANK.length;
 
 
 export default function StressTrainer() {

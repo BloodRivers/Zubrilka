@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { katexHtml } from "../utils";
 import { useTheme } from "../theme/ThemeContext";
 
-export function splitMath(text) {
+function splitMath(text) {
   const nodes = [];
   const src = String(text || "");
   let i = 0;

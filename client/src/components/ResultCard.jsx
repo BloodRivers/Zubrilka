@@ -3,27 +3,6 @@ import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 import useLongPress from "../hooks/useLongPress";
 
-/** Одна запись на тест со средним результатом всех попыток. */
-export function averageResultsByTest(results) {
-  const map = new Map();
-  for (const r of results || []) {
-    const key = r.test_id || r.id;
-    const group = map.get(key) || { latest: r, score: 0, total: 0, attempts: 0 };
-    group.score += Number(r.score) || 0;
-    group.total += Number(r.total) || 0;
-    group.attempts += 1;
-    if ((r.created_at?.toMillis?.() || 0) > (group.latest.created_at?.toMillis?.() || 0)) group.latest = r;
-    map.set(key, group);
-  }
-  return [...map.entries()].map(([key, group]) => ({
-    ...group.latest,
-    id: key,
-    score: group.score / group.attempts,
-    total: group.total / group.attempts,
-    attempts: group.attempts,
-  })).sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-}
-
 export default function ResultCard({ result, idx, onLongPress }) {
   const { t } = useTheme();
   const navigate = useNavigate();

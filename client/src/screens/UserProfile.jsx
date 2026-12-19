@@ -6,17 +6,15 @@ import { plural } from "../utils";
 import Avatar from "../components/Avatar";
 import { Bone, useGhostHold } from "../components/Ghost";
 import {
-  getUserProfileById,
   listPublicNotesByUser,
   listPublicTestsByUser,
-} from "../api/firestore";
+} from "../api/firestore/library";
 import { setReturnTo } from "../nav";
 
 export default function UserProfile() {
   const { userId } = useParams();
   const { t } = useTheme();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
   const [notes, setNotes] = useState([]);
   const [tests, setTests] = useState([]);
   const [ready, setReady] = useState(false);
@@ -25,13 +23,11 @@ export default function UserProfile() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [me, ns, ts] = await Promise.all([
-        getUserProfileById(userId).catch(() => null),
+      const [ns, ts] = await Promise.all([
         listPublicNotesByUser(userId).catch(() => []),
         listPublicTestsByUser(userId).catch(() => []),
       ]);
       if (!alive) return;
-      setProfile(me);
       setNotes(ns);
       setTests(ts);
       setReady(true);
@@ -61,9 +57,11 @@ export default function UserProfile() {
   // Чужой профиль недоступен для чтения (rules), поэтому имя/фото берём
   // из его публикаций. Нет ни профиля, ни публикаций — показываем скелетон.
   const pub = notes[0] || tests[0];
-  const name = profile?.name || pub?.author_name || "";
-  const photo = profile?.photo_url || pub?.author_photo_url || "";
-  if (ready && !profile && !pub) return ghostBlock;
+  const name = pub?.author_name || "";
+  const photo = pub?.author_photo_url || "";
+  if (ready && !pub) {
+    return <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, padding: "24px 4px" }}>Профиль недоступен: у пользователя нет публикаций.</div>;
+  }
 
   const displayName = name || "Пользователь";
 

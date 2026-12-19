@@ -13,6 +13,9 @@ service cloud.firestore {
     function realUser() {
       return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
+    function canEdit(data) {
+      return realUser() && isOwner(data);
+    }
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
@@ -57,32 +60,36 @@ service cloud.firestore {
 
     match /subjects/{id} {
       allow read: if signedIn() && resource.data.owner_id == request.auth.uid;
-      allow create: if signedIn() && request.resource.data.owner_id == request.auth.uid;
-      allow update, delete: if isOwner(resource.data);
+      allow create: if realUser() && request.resource.data.owner_id == request.auth.uid;
+      allow update, delete: if canEdit(resource.data);
     }
 
     // Учебники: в БД только реестр, сам PDF лежит в IndexedDB на устройстве.
     match /textbooks/{id} {
       allow read: if isOwner(resource.data);
-      allow create: if signedIn() && request.resource.data.owner_id == request.auth.uid;
-      allow update, delete: if isOwner(resource.data);
+      allow create: if realUser() && request.resource.data.owner_id == request.auth.uid;
+      allow update, delete: if canEdit(resource.data);
     }
 
     match /notes/{id} {
       allow read: if (!signedIn() && isPublic(resource.data)) || (signedIn() && (isOwner(resource.data) || isPublic(resource.data)));
-      allow create: if signedIn() && request.resource.data.owner_id == request.auth.uid;
-      allow update, delete: if isOwner(resource.data);
+      allow create: if realUser() && request.resource.data.owner_id == request.auth.uid;
+      allow update, delete: if canEdit(resource.data);
     }
 
     match /tests/{id} {
       allow read: if (!signedIn() && isPublic(resource.data)) || (signedIn() && (isOwner(resource.data) || isPublic(resource.data)));
-      allow create: if signedIn() && request.resource.data.owner_id == request.auth.uid;
+      allow create: if realUser() && request.resource.data.owner_id == request.auth.uid;
       // Друг может переименовать публичный тест, но не снять его с публикации и не забрать авторство.
-      allow update: if isOwner(resource.data)
+      allow update: if canEdit(resource.data)
         || (realUser() && isPublic(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200
           && request.resource.data.owner_id == resource.data.owner_id
           && request.resource.data.public == true);
-      allow delete: if isOwner(resource.data);
+      allow delete: if canEdit(resource.data);
     }
 
     match /test_results/{id} {
@@ -120,7 +127,7 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // Спорные проверки задания 13: пишет сам ученик, читаются в консоли Firebase.
+    // Спорные проверки задания 13: пишет сам ученик; читает и удаляет только владелец.
     match /math_check_reports/{id} {
       allow create: if signedIn()
         && request.resource.data.owner_id == request.auth.uid
@@ -128,7 +135,8 @@ service cloud.firestore {
         && request.resource.data.image_data_url.size() < 950000
         && request.resource.data.result is map
         && request.resource.data.created_at == request.time;
-      allow read, update, delete: if false;
+      allow read, delete: if signedIn() && resource.data.owner_id == request.auth.uid;
+      allow update: if false;
     }
   }
 }

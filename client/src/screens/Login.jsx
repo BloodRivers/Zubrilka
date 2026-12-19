@@ -199,7 +199,11 @@ export default function Login() {
     setBusy(true);
     try {
       const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
-      await createUserProfile({ name: user.displayName || "", email: user.email || "" }).catch(() => {});
+      await createUserProfile({
+        name: user.displayName || "",
+        email: user.email || "",
+        photo_url: user.photoURL || "",
+      }).catch(() => {});
     } catch (err) {
       nope();
       const msg = humanize(err);

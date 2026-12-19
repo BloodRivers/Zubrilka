@@ -1,4 +1,4 @@
-export const PAUSE_S = 1.0;
+const PAUSE_S = 1.0;
 
 export function tokenize(s) {
   return String(s || "")

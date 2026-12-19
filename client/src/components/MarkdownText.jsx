@@ -371,52 +371,101 @@ function Table({ headers, rows, t, uppercaseHeaders = true }) {
   );
 }
 
-export default function MarkdownText({ text, t, style, uppercaseTableHeaders = true }) {
+export default function MarkdownText({ text, t, style, uppercaseTableHeaders = true, stickyHeadings = false }) {
   const blocks = useMemo(() => parseBlocks(text), [text]);
+  const renderBlock = (b, i) => {
+    const k = `b${i}`;
+    switch (b.type) {
+      case "heading": {
+        // В конспекте липкими делаем только верхние заголовки (#), не ##–######.
+        const sticky = stickyHeadings && b.level === 1;
+        return (
+          <div
+            key={k}
+            data-sticky-heading={sticky ? "true" : undefined}
+            data-heading-level={b.level}
+            style={{
+              color: t.text,
+              fontSize: [19, 16, 15, 14, 14, 14][Math.min(5, b.level - 1)],
+              fontWeight: 700,
+              // Фон липкого заголовка выходит в боковые отступы страницы, чтобы под ним не просвечивала кромка контента.
+              margin: sticky ? "0 -22px" : "24px 0 6px",
+              lineHeight: 1.3,
+              // Отрицательный top прячет верхний отступ под край прокрутки: фон перекрывает текст без щели.
+              ...(sticky ? {
+                position: "sticky",
+                top: -16,
+                zIndex: 1,
+                background: t.bg,
+                padding: "16px 22px 6px",
+                // Держим заголовок отдельным стабильным слоем, чтобы он не подтормаживал при прокрутке.
+                willChange: "transform",
+                transform: "translateZ(0)",
+                backfaceVisibility: "hidden",
+              } : {}),
+            }}
+          >
+            <Inline nodes={parseInline(b.text)} t={t} k={k} />
+          </div>
+        );
+      }
+      case "para":
+        return (
+          <div key={k} style={{ color: t.text, lineHeight: 1.55, margin: "8px 0", whiteSpace: "pre-line", wordBreak: "break-word" }}>
+            <Inline nodes={parseInline(b.text)} t={t} k={k} />
+          </div>
+        );
+      case "codeblock":
+        return (
+          <pre key={k} style={{ margin: "10px 0", padding: "12px 14px", overflowX: "auto", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontSize: 12, lineHeight: 1.5, whiteSpace: "pre" }}>
+            <code>{b.text}</code>
+          </pre>
+        );
+      case "math":
+        return <div key={k} dangerouslySetInnerHTML={{ __html: katexHtml(b.value, true) }} style={{ overflowX: "auto", margin: "12px 0", color: t.text }} />;
+      case "list":
+        return <div key={k} style={{ margin: "8px 0" }}><List items={b.items} t={t} k={k} /></div>;
+      case "table":
+        return <Table key={k} headers={b.headers} rows={b.rows} t={t} uppercaseHeaders={uppercaseTableHeaders} />;
+      case "quote": {
+        const found = /\[\[([^\]]+)\]\]/.exec(b.text);
+        const badge = found && badgeTheme(found[1]);
+        return (
+          <div key={k} style={{ borderLeft: `3px solid ${badge ? t[badge[1]] : t.border}`, paddingLeft: 12, margin: "8px 0" }}>
+            <MarkdownText text={b.text} t={t} />
+          </div>
+        );
+      }
+      case "hr":
+        return <div key={k} style={{ borderTop: `1px solid ${t.border}`, margin: "14px 0" }} />;
+      default:
+        return null;
+    }
+  };
+  const rootStyle = { fontSize: 13, ...style };
+
+  if (!stickyHeadings) {
+    return <div style={rootStyle}>{blocks.map(renderBlock)}</div>;
+  }
+
+  // Каждый # открывает свою секцию: липкий заголовок удерживается до её конца,
+  // а следующий заголовок выталкивает предыдущий, а не наезжает на него.
+  const leading = [];
+  const sections = [];
+  blocks.forEach((b, i) => {
+    const entry = { b, i };
+    if (b.type === "heading" && b.level === 1) sections.push([entry]);
+    else if (sections.length) sections[sections.length - 1].push(entry);
+    else leading.push(entry);
+  });
   return (
-    <div style={{ fontSize: 13, ...style }}>
-      {blocks.map((b, i) => {
-        const k = `b${i}`;
-        switch (b.type) {
-          case "heading":
-            return (
-              <div key={k} style={{ color: t.text, fontSize: [19, 16, 15, 14, 14, 14][Math.min(5, b.level - 1)], fontWeight: 700, margin: "24px 0 6px", lineHeight: 1.3 }}>
-                <Inline nodes={parseInline(b.text)} t={t} k={k} />
-              </div>
-            );
-          case "para":
-            return (
-              <div key={k} style={{ color: t.text, lineHeight: 1.55, margin: "8px 0", whiteSpace: "pre-line", wordBreak: "break-word" }}>
-                <Inline nodes={parseInline(b.text)} t={t} k={k} />
-              </div>
-            );
-          case "codeblock":
-            return (
-              <pre key={k} style={{ margin: "10px 0", padding: "12px 14px", overflowX: "auto", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.text, fontSize: 12, lineHeight: 1.5, whiteSpace: "pre" }}>
-                <code>{b.text}</code>
-              </pre>
-            );
-          case "math":
-            return <div key={k} dangerouslySetInnerHTML={{ __html: katexHtml(b.value, true) }} style={{ overflowX: "auto", margin: "12px 0", color: t.text }} />;
-          case "list":
-            return <div key={k} style={{ margin: "8px 0" }}><List items={b.items} t={t} k={k} /></div>;
-          case "table":
-            return <Table key={k} headers={b.headers} rows={b.rows} t={t} uppercaseHeaders={uppercaseTableHeaders} />;
-          case "quote": {
-            const found = /\[\[([^\]]+)\]\]/.exec(b.text);
-            const badge = found && badgeTheme(found[1]);
-            return (
-              <div key={k} style={{ borderLeft: `3px solid ${badge ? t[badge[1]] : t.border}`, paddingLeft: 12, margin: "8px 0" }}>
-                <MarkdownText text={b.text} t={t} />
-              </div>
-            );
-          }
-          case "hr":
-            return <div key={k} style={{ borderTop: `1px solid ${t.border}`, margin: "14px 0" }} />;
-          default:
-            return null;
-        }
-      })}
+    <div style={rootStyle}>
+      {leading.map(({ b, i }) => renderBlock(b, i))}
+      {sections.map((section) => (
+        <div key={`section-${section[0].i}`} data-sticky-section="true" style={{ overflowAnchor: "none" }}>
+          {section.map(({ b, i }) => renderBlock(b, i))}
+        </div>
+      ))}
     </div>
   );
 }

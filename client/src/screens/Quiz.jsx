@@ -1,93 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { Check, X, Minus, BookmarkPlus } from "lucide-react";
+import { BookmarkPlus } from "lucide-react";
 import { auth } from "../firebase";
 import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
 import { useAlert } from "../components/Alert";
 import ProgressBar from "../components/ProgressBar";
 import AuthorBar from "../components/AuthorBar";
-import MathText from "../components/MathText";
 import { GhostQuiz, useGhostHold } from "../components/Ghost";
 import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import Dropdown from "../components/Dropdown";
 import SaveToSubjectModal from "../components/SaveToSubjectModal";
 import {
   getNote, getTest, listNotes, getSubject, listResults, saveTest, saveTestResult, listTestsForNotes,
   listSubjects, copyTestToSubject, deleteTest,
 } from "../api/firestore";
-import { generateTest, normalizeTestPayload, gradeWritten, parseWrittenBatch, TEST_SIZES, CONTROL_COUNTS, writtenQuestionsOf } from "../api/backend";
-import { aiUsedToday, AI_DAILY_LIMIT } from "../api/ai";
-import { useAiQueue, Spinner } from "../aiQueue";
-import MarkedAnswer from "../components/MarkedAnswer";
+import { generateTest, writtenQuestionsOf } from "../api/backend";
+import { gradeWritten, parseWrittenBatch } from "../api/backend/written";
+import { useAiQueue } from "../aiQueue";
 import { sfx } from "../sfx";
 import { setQuizActive, setScreenTitle } from "../nav";
 import { clearDraft, readDraft, writeDraft } from "../quizDraft";
-
-const MODE_OPTS = [
-  { id: "single", label: "Один верный ответ", hint: "По вопросу несколько вариантов, верен только один" },
-  { id: "multi", label: "Несколько ответов", hint: "Верных вариантов несколько, выбрать надо все" },
-  { id: "quizlet", label: "Квизлет", hint: "Карточки термин ↔ определение" },
-  { id: "match", label: "Сопоставление", hint: "Найди пары: понятие и смысл, дату и событие" },
-  { id: "written", label: "Письменный ответ", hint: "Короткий ответ: напиши термин, формулу или дату" },
-];
-
-const CONTROL_MODES = ["single", "multi", "match", "written"];
-const SCOPES = [
-  { v: "topic", label: "По теме" },
-  { v: "control", label: "Контрольная" },
-  { v: "subject", label: "Весь предмет" },
-];
-const DIFFICULTIES = [
-  { v: "easy", label: "Лёгкие" },
-  { v: "medium", label: "Средние" },
-  { v: "hard", label: "Сложные" },
-];
-const VARIANT_OPTIONS = [1, 2, 3, 4].map((count) => ({ v: count, label: String(count) }));
-const MATCH_ROUND = 4;
-
-function shuffleList(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function sameSet(a, b) {
-  const aa = [...(a || [])].map(Number).sort((x, y) => x - y);
-  const bb = [...(b || [])].map(Number).sort((x, y) => x - y);
-  return aa.length === bb.length && aa.every((v, i) => v === bb[i]);
-}
-
-function loadTestBundle(test) {
-  const modes = Array.isArray(test?.modes) && test.modes.length
-    ? test.modes
-    : ["single"];
-  return normalizeTestPayload(
-    {
-      questions: test?.questions || [],
-      quizlet: test?.quizlet || [],
-      match: test?.match || [],
-      written: test?.written || null,
-    },
-    modes,
-    test?.size === "control" ? CONTROL_COUNTS : undefined
-  );
-}
-
-function bundleFromVariant(variant, fallbackTest) {
-  return loadTestBundle(variant || fallbackTest);
-}
-
-function testHasContent(bundle) {
-  return (bundle.questions?.length || 0) > 0
-    || (bundle.quizlet?.length || 0) > 0
-    || (bundle.match?.length || 0) > 0
-    || writtenQuestionsOf(bundle.written).length > 0;
-}
+import { buildQuizOutcome } from "../quizOutcome";
+import { MatchScreen, QuizChoiceScreen, QuizletScreen, WrittenScreen } from "../components/QuizPlayScreens";
+import { CONTROL_MODES, MATCH_ROUND, sameSet, shuffleList } from "../quizConfig";
+import { bundleFromVariant, loadTestBundle, testHasContent } from "../quizBundle";
+import { QuizNewTestScreen, QuizNoTestScreen, QuizPickTestScreen, QuizPickVariantScreen } from "../components/QuizSetupScreens";
 
 export default function Quiz() {
   const { noteId, testId, mode, subjectId } = useParams();
@@ -515,50 +451,20 @@ export default function Quiz() {
   };
 
   const finish = async (answersSnapshot, quizKnownSnapshot, writtenSnap, matchOkSnapshot) => {
-    const qs = bundle?.questions || [];
-    const choiceScore = answersSnapshot.filter((a) => a.correct).length;
-    const choiceTotal = qs.length;
-    const weak = [...new Set(answersSnapshot.filter((a) => !a.correct).map((a) => a.topic).filter(Boolean))];
-    const matchPairs = bundle?.match || [];
     const matchOk = matchOkSnapshot || matchOkRef.current || [];
-    const detail = {
-      choice: answersSnapshot,
-      quizlet: (bundle?.quizlet || []).map((c, i) => ({
-        term: c.term, definition: c.definition, topic: c.topic, known: Boolean(quizKnownSnapshot[i]),
-      })),
-      match: matchPairs.map((p, i) => ({
-        left: p.left,
-        right: p.right,
-        topic: p.topic,
-        ok: matchOk.includes(i),
-      })),
+    const {
+      score, total, weak, detail, quizlet_score, quizlet_total, match_score, match_total,
+    } = buildQuizOutcome({
+      bundle,
+      answers: answersSnapshot,
+      quizKnown: quizKnownSnapshot,
+      matchOk,
       written: writtenSnap,
-    };
-    const quizlet_total = bundle?.quizlet?.length || 0;
-    const quizlet_score = quizKnownSnapshot.filter(Boolean).length;
-    const match_total = matchPairs.length;
-    const match_score = matchOk.filter((i) => i >= 0 && i < match_total).length;
-
-    // Главный счёт: choice → quizlet → match → письменный
-    let score = 0;
-    let total = 0;
-    if (choiceTotal > 0) {
-      score = choiceScore;
-      total = choiceTotal;
-    } else if (quizlet_total > 0) {
-      score = quizlet_score;
-      total = quizlet_total;
-    } else if (match_total > 0) {
-      score = match_score;
-      total = match_total;
-    } else if (writtenSnap?.grade != null) {
-      score = Number(writtenSnap.grade) || 0;
-      total = 5;
-    }
+    });
 
     if (!testIdRef.current) {
       alert("Тест не сохранён — результат не запишется.");
-    } else {
+    } else if (!auth.currentUser?.isAnonymous) {
       try {
         await saveTestResult({
           user_id: auth.currentUser?.uid,
@@ -773,6 +679,10 @@ export default function Quiz() {
     if (grading) return;
     const questions = writtenQuestionsOf(bundle.written);
     if (!questions.length) { finish(answersRef.current, quizKnownRef.current, null, matchOkRef.current); return; }
+    if (!noteTextRef.current.trim()) {
+      alert("Не удалось найти исходный конспект для проверки. Открой тест из конспекта или сохрани конспект к себе и создай тест заново.");
+      return;
+    }
     if (questions.some((_, i) => !(writtenAnswers[i] || "").trim())) {
       alert("Заполни все письменные ответы или пропусти задание");
       return;
@@ -818,118 +728,27 @@ export default function Quiz() {
   if (phase === "no-test") {
     const pending = pendingRef.current || { label: "Конспект", subjectId: subjectIdRef.current };
     return (
-      <div style={{ paddingTop: 24 }}>
-        <div style={{ color: t.text, fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
-          Теста пока нет
-        </div>
-        <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginBottom: 20 }}>
-          Создай тест во вкладке «Тесты» предмета: выбери конспект и типы заданий.
-        </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            if (pending.subjectId) navigate(`/subject/${pending.subjectId}`, { state: { tab: "tests" } });
-            else navigate(-1);
-          }}
-          style={{ width: "100%" }}
-        >
-          К тестам
-        </Button>
-      </div>
+      <QuizNoTestScreen
+        t={t}
+        onGo={() => {
+          if (pending.subjectId) navigate(`/subject/${pending.subjectId}`, { state: { tab: "tests" } });
+          else navigate(-1);
+        }}
+      />
     );
   }
 
   if (phase === "pick-test") {
     const pending = pendingRef.current || { label: "Конспект" };
-    const openExisting = (test) => {
-      navigate(`/test/${test.id}/quiz/run`);
-    };
-    const fmtDate = (ts) => {
-      try {
-        const d = ts?.toDate?.() || (ts ? new Date(ts) : null);
-        if (!d || Number.isNaN(d.getTime())) return "";
-        return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
-      } catch {
-        return "";
-      }
-    };
     return (
-      <div style={{ paddingTop: 8 }}>
-        <div style={{ color: t.text, fontSize: 21, fontWeight: 600, lineHeight: 1.35, marginBottom: 8 }}>
-          Тест по «{pending.label}»
-        </div>
-        <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginBottom: 18 }}>
-          Выбери существующий тест или создай новый.
-        </div>
-        <Button variant="primary" onClick={() => setPhase("new-test")} style={{ width: "100%", marginBottom: 16 }}>
-          Новый тест
-        </Button>
-        <div style={{ marginBottom: 16 }}>
-          {existingTests.map((test) => {
-            const b = loadTestBundle(test);
-            const nQ = b.questions?.length || 0;
-            const nQuiz = b.quizlet?.length || 0;
-            const nMatch = b.match?.length || 0;
-            const hasW = writtenQuestionsOf(b.written).length > 0;
-            const bits = [];
-            if (nQ) bits.push(`${nQ} вопр.`);
-            if (nQuiz) bits.push(`${nQuiz} карт.`);
-            if (nMatch) bits.push(`${nMatch} пар`);
-            if (hasW) bits.push("письм.");
-            const variantsCount = Number(test.variant_count || test.variants?.length || 1);
-            if (variantsCount > 1) bits.push(`${variantsCount} варианта`);
-            const date = fmtDate(test.created_at);
-            return (
-              <button
-                key={test.id}
-                type="button"
-                className="rowpress"
-                onClick={() => openExisting(test)}
-                style={{
-                  width: "100%",
-                  display: "block",
-                  padding: "14px 16px",
-                  marginBottom: 8,
-                  borderRadius: 16,
-                  border: `1px solid ${t.border}`,
-                  background: t.surface,
-                  color: t.text,
-                  fontSize: 15,
-                  fontFamily: "inherit",
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                  {test.title || pending.label || "Тест"}
-                </div>
-                <div style={{ color: t.sub, fontSize: 13 }}>
-                  {[date, bits.join(" · ")].filter(Boolean).join(" · ")}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        {existingTests.length > 0 && (
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            style={{
-              width: "100%",
-              marginTop: 10,
-              padding: 12,
-              border: "none",
-              background: "transparent",
-              color: t.sub,
-              fontSize: 14,
-              fontFamily: "inherit",
-              cursor: "pointer",
-            }}
-          >
-            Назад
-          </button>
-        )}
-      </div>
+      <QuizPickTestScreen
+        t={t}
+        pending={pending}
+        tests={existingTests}
+        onNew={() => setPhase("new-test")}
+        onOpen={(test) => navigate(`/test/${test.id}/quiz/run`)}
+        onBack={() => navigate(-1)}
+      />
     );
   }
 
@@ -950,18 +769,12 @@ export default function Quiz() {
       });
     };
     return (
-      <div style={{ paddingTop: 16 }}>
-        <div style={{ color: t.text, fontSize: 21, fontWeight: 600, marginBottom: 8 }}>
-          {sourceTest.size === "control" ? "Контрольная" : "Тест"}: {sourceTest.title || "Выбери вариант"}
-        </div>
-        <div style={{ color: t.sub, fontSize: 14, marginBottom: 18 }}>Выбери вариант для прохождения.</div>
-        {Array.from({ length: count }, (_, i) => (
-          <Button key={i + 1} variant="dashed"
-            onClick={() => chooseVariant(i + 1)} style={{ width: "100%", marginBottom: 8 }}>
-            Вариант {i + 1}
-          </Button>
-        ))}
-      </div>
+      <QuizPickVariantScreen
+        t={t}
+        sourceTest={sourceTest}
+        count={count}
+        onChoose={chooseVariant}
+      />
     );
   }
 
@@ -975,147 +788,31 @@ export default function Quiz() {
         ? chosenIds
         : selectedNoteIds ?? [];
     return (
-      <div style={{ paddingTop: 8 }}>
-        <div style={{ color: t.text, fontSize: 21, fontWeight: 600, lineHeight: 1.35, marginBottom: 8 }}>
-          Тест по «{pending.label}»
-        </div>
-        <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, marginBottom: 18 }}>
-          Выбери, что включить. Каждый вариант — отдельный запрос к ИИ. Сегодня: {aiUsedToday()}/{AI_DAILY_LIMIT}.
-        </div>
-        <div style={{ opacity: generating ? 0.6 : 1, pointerEvents: generating ? "none" : "auto" }}>
-          <Segmented
-            options={SCOPES}
-            value={scope}
-            onChange={chooseScope}
-            style={{ marginBottom: 10 }}
-            labelStyle={{ fontSize: 13 }}
-          />
-          <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.4, marginBottom: 20 }}>
-            {scope === "topic" && "Обычный тест по одной теме."}
-            {scope === "control" && "Несколько выбранных тем, задания сложнее и больше, без квизлета."}
-            {scope === "subject" && `Все темы предмета (${subjectIds.length || activeIds.length}), задания сложнее и больше, без квизлета.`}
-          </div>
-
-          {scope === "topic" && topicNotes.length > 0 && (
-            <div style={{ marginBottom: 20 }}>
-              <Dropdown
-                t={t}
-                theme={theme}
-                options={topicNotes.map((n) => ({ v: n.id, label: n.title || "Конспект" }))}
-                value={activeIds[0]}
-                onChange={(id) => setSelectedNoteIds([id])}
-                title="Тема"
-                maxLabelWidth="90%"
-                placeholder="Выбери тему"
-                inset={0}
-                rowStyle={{
-                  width: "100%",
-                  padding: "14px 16px",
-                  borderRadius: 16,
-                  border: `1px solid ${t.border}`,
-                  background: t.surface,
-                }}
-              />
-            </div>
-          )}
-
-          {scope === "control" && topicNotes.length > 0 && (
-            <>
-              <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-                Темы ({activeIds.length})
-              </div>
-              <div style={{ marginBottom: 20 }}>
-                {topicNotes.map((n) => {
-                  const on = activeIds.includes(n.id);
-                  return (
-                    <button key={n.id} type="button" className="rowpress" onClick={() => toggleNote(n.id)}
-                      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 8, borderRadius: 14, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 14, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, border: on ? "none" : `1.5px solid ${t.border}`, background: on ? t.invBg : "transparent", color: t.inv, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                        {on && <Check size={13} strokeWidth={3} />}
-                      </span>
-                      <span style={{ fontWeight: 600, minWidth: 0 }}>{n.title || "Конспект"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Что включить</div>
-          <div style={{ marginBottom: 20 }}>
-            {MODE_OPTS.filter((opt) => !control || opt.id !== "quizlet").map((opt) => {
-              const on = modes.includes(opt.id);
-              const hint = control && opt.id === "written"
-                ? "Короткие ответы и развёрнутые в 1–2 предложения"
-                : opt.hint;
-              return (
-                <button key={opt.id} type="button" className="rowpress" onClick={() => toggleMode(opt.id)}
-                  style={{ width: "100%", display: "flex", alignItems: "flex-start", gap: 12, padding: "14px 16px", marginBottom: 8, borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, color: t.text, fontSize: 15, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-                  <span style={{ width: 22, height: 22, borderRadius: 6, border: on ? "none" : `1.5px solid ${t.border}`, background: on ? t.invBg : "transparent", color: t.inv, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
-                    {on && <Check size={14} strokeWidth={3} />}
-                  </span>
-                  <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                    <span style={{ fontWeight: 600 }}>{opt.label}</span>
-                    <span style={{ color: t.sub, fontSize: 13, lineHeight: 1.35 }}>{hint}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {control ? (
-            <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.4, marginBottom: 16 }}>
-              Объём: {[
-                modes.includes("single") && `${CONTROL_COUNTS.single} вопросов`,
-                modes.includes("multi") && `${CONTROL_COUNTS.multi} с несколькими ответами`,
-                modes.includes("match") && `${CONTROL_COUNTS.match} пар`,
-                modes.includes("written") && `${CONTROL_COUNTS.written} письменных`,
-              ].filter(Boolean).join(", ")}.
-            </div>
-          ) : (
-            <div style={{ marginTop: 16, marginBottom: 16 }}>
-              <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Объём теста</div>
-              <Segmented
-                options={Object.entries(TEST_SIZES).filter(([v]) => v !== "express").map(([v, item]) => ({ v, label: item.label }))}
-                value={size}
-                onChange={setSize}
-              />
-            </div>
-          )}
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Количество вариантов</div>
-            <Segmented options={VARIANT_OPTIONS} value={variantCount} onChange={setVariantCount} />
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Сложность вопросов</div>
-            <Segmented options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
-          </div>
-        </div>
-        <Button variant="primary" onClick={generate} disabled={generating || !modes.length || (control && !activeIds.length)} style={{ width: "100%" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            {generating && <Spinner size={15} />}
-            {generating ? "Генерирую тест…" : "Сгенерировать тест"}
-          </span>
-        </Button>
-        {existingTests.length > 0 && !generating && (
-          <button
-            type="button"
-            onClick={() => setPhase("pick-test")}
-            style={{
-              width: "100%",
-              marginTop: 10,
-              padding: 12,
-              border: "none",
-              background: "transparent",
-              color: t.sub,
-              fontSize: 14,
-              fontFamily: "inherit",
-              cursor: "pointer",
-            }}
-          >
-            К списку тестов
-          </button>
-        )}
-      </div>
+      <QuizNewTestScreen
+        t={t}
+        theme={theme}
+        pending={pending}
+        control={control}
+        topicNotes={topicNotes}
+        subjectIds={subjectIds}
+        activeIds={activeIds}
+        scope={scope}
+        modes={modes}
+        size={size}
+        variantCount={variantCount}
+        difficulty={difficulty}
+        generating={generating}
+        chooseScope={chooseScope}
+        toggleNote={toggleNote}
+        toggleMode={toggleMode}
+        setSelectedNoteIds={setSelectedNoteIds}
+        setSize={setSize}
+        setVariantCount={setVariantCount}
+        setDifficulty={setDifficulty}
+        generate={generate}
+        onShowTests={() => setPhase("pick-test")}
+        hasExistingTests={existingTests.length > 0}
+      />
     );
   }
 
@@ -1234,114 +931,36 @@ export default function Quiz() {
     </div>
   ) : null;
 
+  const playChrome = (
+    <>
+      {authorBar}
+      {saveBar}
+      <ProgressBar segments={progressSegments} />
+      {resumeBar}
+    </>
+  );
+
   if (section === "choice") {
     const q = bundle.questions[qIndex];
     if (!q) { navigate("/"); return null; }
-    const isMulti = q.kind === "multi";
-    const showState = picked !== null;
     const lastCorrect = answers[answers.length - 1]?.correct;
     return (
-      <div>
-        {authorBar}
-        {saveBar}
-        <ProgressBar segments={progressSegments} />
-        {resumeBar}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
-          <div style={{ color: t.sub, fontSize: 13 }}>
-            Вопрос {qIndex + 1} из {bundle.questions.length}
-          </div>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: isMulti ? t.inv : t.sub,
-              background: isMulti ? t.invBg : "transparent",
-              border: isMulti ? "none" : `1px solid ${t.border}`,
-              padding: "5px 10px",
-              borderRadius: 999,
-              flexShrink: 0,
-            }}
-          >
-            {isMulti ? "Несколько верных" : "Один ответ"}
-          </div>
-        </div>
-        <div style={{ color: t.text, fontSize: 20, fontWeight: 600, lineHeight: 1.5, marginBottom: 8 }}>
-          <MathText text={q.q} />
-        </div>
-        <div style={{ color: t.sub, fontSize: 13, marginBottom: 18 }}>
-          {isMulti ? "Отметь все подходящие варианты, затем нажми «Ответить»." : "Выбери ответ — при верном сразу перейдёшь дальше."}
-        </div>
-        {q.options.map((opt, i) => {
-          const selected = isMulti ? multiPick.includes(i) : picked === i;
-          const correctSet = Array.isArray(q.correct) ? q.correct.map(Number) : [Number(q.correct)];
-          const isCorrect = correctSet.includes(i);
-          const flashing = flash.includes(i);
-          const missed = isMulti && showState && isCorrect && !selected;
-          let bg = t.surface, border = t.border, color = t.text, checkC = t.text, xC = t.text;
-          if (flashing) { bg = t.success; border = t.success; color = "#fff"; checkC = "#fff"; }
-          else if (missed) { bg = "rgba(245,166,35,0.12)"; border = "#F5A623"; checkC = "#F5A623"; }
-          else if (showState && isCorrect) { bg = t.successTint; border = t.success; checkC = t.success; }
-          else if (showState && selected && !isCorrect) { border = t.danger; xC = t.danger; }
-          else if (!showState && selected) { border = t.invBg; }
-          return (
-            <button key={i} type="button" className="press"
-              onClick={() => {
-                if (showState) return;
-                if (isMulti) setMultiPick((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]);
-                else pickSingle(i);
-              }}
-              style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", marginBottom: 10, borderRadius: 14, border: `1px solid ${border}`, background: bg, color, fontSize: 14, fontFamily: "inherit", cursor: showState ? "default" : "pointer", textAlign: "left", transition: `transform 180ms ${EASE}, opacity 180ms ease, background 200ms ease, border-color 200ms ease, color 200ms ease` }}>
-              {isMulti && (
-                <span
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: 6,
-                    border: flashing || (showState && isCorrect && selected) || (!showState && selected)
-                      ? "none"
-                      : showState && isCorrect
-                        ? `1.5px solid #F5A623`
-                        : `1.5px solid ${showState ? t.sub : t.border}`,
-                    background: flashing ? "#fff" : missed ? "transparent" : showState && isCorrect ? t.success : !showState && selected ? t.invBg : "transparent",
-                    color: flashing ? t.success : showState && isCorrect && !selected ? "#F5A623" : showState && isCorrect ? "#fff" : t.inv,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {flashing || (!showState && selected) ? (
-                    <Check size={13} strokeWidth={3} />
-                  ) : showState && isCorrect ? (
-                    selected ? <Check size={13} strokeWidth={3} /> : <Minus size={13} strokeWidth={3} />
-                  ) : null}
-                </span>
-              )}
-              <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.45 }}>
-                <MathText as="span" text={opt} style={{ fontSize: 14 }} />
-              </span>
-              {!isMulti && showState && isCorrect && <Check size={16} color={checkC} />}
-              {!isMulti && showState && selected && !isCorrect && <X size={16} color={xC} />}
-              {isMulti && showState && selected && !isCorrect && <X size={16} color={xC} />}
-              {isMulti && missed && <Minus size={16} color="#F5A623" />}
-            </button>
-          );
-        })}
-        {isMulti && !showState && (
-          <Button onClick={submitMulti} disabled={multiPick.length === 0} style={{ marginTop: 8 }}>Ответить</Button>
-        )}
-        {showState && !lastCorrect && (
-          <Button onClick={() => advanceAfterChoice(answersRef.current)} style={{ marginTop: 8, width: "100%" }}>
-            Дальше
-          </Button>
-        )}
-        {showState && q.explain?.trim() && (
-          <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.45, marginTop: 8 }}>
-            <MathText as="span" text={q.explain.trim()} style={{ fontSize: 13 }} />
-          </div>
-        )}
-        {saveModal}
-      </div>
+      <QuizChoiceScreen
+        t={t}
+        q={q}
+        qIndex={qIndex}
+        total={bundle.questions.length}
+        picked={picked}
+        multiPick={multiPick}
+        setMultiPick={setMultiPick}
+        pickSingle={pickSingle}
+        flash={flash}
+        submitMulti={submitMulti}
+        lastCorrect={lastCorrect}
+        onNext={() => advanceAfterChoice(answersRef.current)}
+        chrome={playChrome}
+        footer={saveModal}
+      />
     );
   }
 
@@ -1349,52 +968,17 @@ export default function Quiz() {
     const card = bundle.quizlet[quizIdx];
     if (!card) return <GhostQuiz />;
     return (
-      <div>
-        {authorBar}
-        {saveBar}
-        <ProgressBar segments={progressSegments} />
-        {resumeBar}
-        <div style={{ color: t.sub, fontSize: 13, marginBottom: 12 }}>Квизлет {quizIdx + 1} из {bundle.quizlet.length}</div>
-        <div className="quizlet-scene">
-          <div
-            role="button"
-            tabIndex={0}
-            className={`quizlet-card${flipped ? " is-flipped" : ""}`}
-            onClick={() => { setFlipped((f) => !f); sfx.flip(); }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setFlipped((f) => !f);
-                sfx.flip();
-              }
-            }}
-          >
-            <div
-              className="quizlet-face front"
-              style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
-            >
-              <div style={{ fontSize: 22, fontWeight: 700 }}><MathText text={card.term} /></div>
-              <div style={{ color: t.sub, fontSize: 12, fontWeight: 500, marginTop: 14 }}>
-                Термин · нажми, чтобы перевернуть
-              </div>
-            </div>
-            <div
-              className="quizlet-face back"
-              style={{ background: t.surface, border: `1px solid ${t.border}`, color: t.text }}
-            >
-              <div style={{ fontSize: 16, fontWeight: 500 }}><MathText text={card.definition} /></div>
-              <div style={{ color: t.sub, fontSize: 12, fontWeight: 500, marginTop: 14 }}>
-                Определение
-              </div>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <Button variant="dashed" onClick={() => markQuizlet(false)} style={{ flex: 1 }}>Не знаю</Button>
-          <Button onClick={() => markQuizlet(true)} style={{ flex: 1 }}>Знаю</Button>
-        </div>
-        {saveModal}
-      </div>
+      <QuizletScreen
+        t={t}
+        card={card}
+        quizIdx={quizIdx}
+        total={bundle.quizlet.length}
+        flipped={flipped}
+        onFlip={() => { setFlipped((f) => !f); sfx.flip(); }}
+        onMark={markQuizlet}
+        chrome={playChrome}
+        footer={saveModal}
+      />
     );
   }
 
@@ -1402,101 +986,21 @@ export default function Quiz() {
     const pairs = bundle.match || [];
     const slice = pairs.slice(matchRound * MATCH_ROUND, matchRound * MATCH_ROUND + MATCH_ROUND);
     const totalRounds = Math.max(1, Math.ceil(pairs.length / MATCH_ROUND));
-    const cellStyle = (state) => {
-      // state: idle | selected | done | wrong
-      let bg = t.surface;
-      let border = t.border;
-      let color = t.text;
-      let opacity = 1;
-      if (state === "selected") border = t.invBg;
-      if (state === "done") {
-        bg = t.successTint;
-        color = t.text;
-        border = t.success;
-        opacity = 0.62;
-      }
-      if (state === "wrong") {
-        border = t.danger;
-        color = t.danger;
-      }
-      return {
-        width: "100%",
-        minHeight: 52,
-        padding: "12px 10px",
-        marginBottom: 8,
-        borderRadius: 14,
-        border: `1.5px solid ${border}`,
-        background: bg,
-        color,
-        opacity,
-        fontSize: 13,
-        fontWeight: 600,
-        fontFamily: "inherit",
-        lineHeight: 1.35,
-        textAlign: "center",
-        cursor: state === "done" ? "default" : "pointer",
-        transition: `transform 180ms ${EASE}, border-color 160ms ease, background 160ms ease, opacity 280ms ease`,
-      };
-    };
-
     return (
-      <div>
-        {authorBar}
-        {saveBar}
-        <ProgressBar segments={progressSegments} />
-        {resumeBar}
-        <div style={{ color: t.sub, fontSize: 13, marginBottom: 8 }}>
-          Сопоставь · раунд {matchRound + 1} из {totalRounds}
-        </div>
-        <div style={{ color: t.text, fontSize: 15, fontWeight: 600, marginBottom: 16, lineHeight: 1.4 }}>
-          Соедини связанные пары
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <div>
-            {slice.map((p, i) => {
-              const done = matchDone.includes(i);
-              const wrong = matchWrong?.left === i;
-              const selected = matchLeftSel === i;
-              const state = done ? "done" : wrong ? "wrong" : selected ? "selected" : "idle";
-              return (
-                <button
-                  key={`L-${matchRound}-${i}`}
-                  type="button"
-                  className="press"
-                  disabled={done || Boolean(matchWrong)}
-                  onClick={() => tryMatch("left", i)}
-                  style={cellStyle(state)}
-                >
-                  <MathText text={p.left} style={{ fontSize: 13 }} />
-                </button>
-              );
-            })}
-          </div>
-          <div>
-            {matchRightOrder.map((pairId, row) => {
-              const p = slice[pairId];
-              if (!p) return null;
-              const done = matchDone.includes(pairId);
-              const wrong = matchWrong?.right === pairId;
-              const selected = matchRightSel === pairId;
-              const state = done ? "done" : wrong ? "wrong" : selected ? "selected" : "idle";
-              return (
-                <button
-                  key={`R-${matchRound}-${pairId}`}
-                  type="button"
-                  className="press"
-                  disabled={done || Boolean(matchWrong)}
-                  onClick={() => tryMatch("right", row)}
-                  style={cellStyle(state)}
-                >
-                  <MathText text={p.right} style={{ fontSize: 13 }} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {saveModal}
-      </div>
+      <MatchScreen
+        t={t}
+        slice={slice}
+        matchRound={matchRound}
+        totalRounds={totalRounds}
+        matchDone={matchDone}
+        matchWrong={matchWrong}
+        matchLeftSel={matchLeftSel}
+        matchRightSel={matchRightSel}
+        matchRightOrder={matchRightOrder}
+        tryMatch={tryMatch}
+        chrome={playChrome}
+        footer={saveModal}
+      />
     );
   }
 
@@ -1504,61 +1008,20 @@ export default function Quiz() {
     const questions = writtenQuestionsOf(bundle.written);
     const controlWritten = control || sourceTest?.size === "control";
     return (
-      <div>
-        {authorBar}
-        {saveBar}
-        <ProgressBar segments={progressSegments} />
-        {resumeBar}
-        <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
-          Письменный ответ{questions.length > 1 ? ` · ${questions.length}` : ""}
-        </div>
-        {!writtenResult ? (
-          <>
-            {questions.map((q, i) => (
-              <div key={i} style={{ padding: 14, borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface, marginBottom: 12 }}>
-                <div style={{ color: t.text, fontSize: 16, fontWeight: 600, lineHeight: 1.5, marginBottom: 10 }}>
-                  <MathText text={q.prompt} />
-                </div>
-                {grading ? (
-                  <>
-                    <MarkedAnswer text={writtenAnswers[i]} marks={writtenMarks[i]?.marks} whys={writtenMarks[i]?.whys} live />
-                    <div style={{ color: t.sub, fontSize: 12, marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                      <span className="mark-spin" style={{ width: 11, height: 11, borderRadius: 999, border: `1.5px solid ${t.border}`, borderTopColor: t.text }} />
-                      ИИ проверяет по конспекту…
-                    </div>
-                  </>
-                ) : (
-                  <textarea value={writtenAnswers[i] || ""} onChange={(e) => {
-                    const next = [...writtenAnswers];
-                    next[i] = e.target.value;
-                    setWrittenAnswers(next);
-                  }} placeholder={controlWritten ? "Коротко или 1–2 предложениями" : "Коротко, максимум 4 слова…"} rows={controlWritten ? 3 : 2}
-                    style={{ width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 14, border: `1px solid ${t.border}`, background: t.bg, color: t.text, fontSize: 14.5, fontFamily: "inherit", lineHeight: 1.45, resize: "vertical" }} />
-                )}
-              </div>
-            ))}
-            <Button onClick={submitWritten} disabled={grading || questions.some((_, i) => !(writtenAnswers[i] || "").trim())}>
-              {grading ? "Проверяю…" : "Проверить"}
-            </Button>
-            <button type="button" onClick={() => finish(answersRef.current, quizKnownRef.current, null, matchOkRef.current)}
-              style={{ display: "block", width: "100%", marginTop: 10, border: "none", background: "transparent", color: t.sub, fontSize: 14, fontFamily: "inherit", cursor: "pointer", padding: 10 }}>
-              Пропустить
-            </button>
-          </>
-        ) : (
-          <div style={{ padding: 16, borderRadius: 16, border: `1px solid ${t.border}`, background: t.surface }}>
-            <div style={{ color: t.text, fontSize: 28, fontWeight: 700, marginBottom: 14 }}>{writtenResult.grade}/5</div>
-            {(writtenResult.questions || []).map((r, i) => (
-              <div key={i} style={{ marginBottom: 10, paddingBottom: 10, borderBottom: i < writtenResult.questions.length - 1 ? `1px solid ${t.border}` : "none" }}>
-                <div style={{ color: t.text, fontSize: 14, fontWeight: 600, marginBottom: 6 }}><MathText text={r.prompt} /></div>
-                <MarkedAnswer text={r.answer} marks={r.marks} whys={r.whys} style={{ marginBottom: 8 }} />
-                <div style={{ color: t.sub, fontSize: 13, lineHeight: 1.45 }}>{r.grade}/5 · {r.comment || "—"}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        {saveModal}
-      </div>
+      <WrittenScreen
+        t={t}
+        questions={questions}
+        controlWritten={controlWritten}
+        grading={grading}
+        writtenAnswers={writtenAnswers}
+        setWrittenAnswers={setWrittenAnswers}
+        writtenMarks={writtenMarks}
+        writtenResult={writtenResult}
+        submitWritten={submitWritten}
+        onSkip={() => finish(answersRef.current, quizKnownRef.current, null, matchOkRef.current)}
+        chrome={playChrome}
+        footer={saveModal}
+      />
     );
   }
 

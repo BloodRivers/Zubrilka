@@ -91,34 +91,38 @@ export async function extractPdfText(file) {
     throw new Error("PDF слишком большой (макс. 40 МБ)");
   }
   const data = await readAsArrayBuffer(file);
-  const pdf = await getDocument({
+  const task = getDocument({
     data: new Uint8Array(data),
     disableFontFace: true,
     useSystemFonts: true,
-  }).promise;
+  });
+  try {
+    const pdf = await task.promise;
+    const pages = Math.min(pdf.numPages, PDF_MAX_PAGES);
+    const parts = [];
+    for (let i = 1; i <= pages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent({
+        includeMarkedContent: false,
+        disableCombineTextItems: false,
+      });
+      const pageText = pageItemsToText(content.items);
+      if (pageText) parts.push(pageText);
+    }
 
-  const pages = Math.min(pdf.numPages, PDF_MAX_PAGES);
-  const parts = [];
-  for (let i = 1; i <= pages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent({
-      includeMarkedContent: false,
-      disableCombineTextItems: false,
-    });
-    const pageText = pageItemsToText(content.items);
-    if (pageText) parts.push(pageText);
+    let text = parts.join("\n\n").trim();
+    if (!text || text.length < 20) {
+      throw new Error(
+        "В PDF нет текстового слоя (похоже на скан). Сфотографируй страницы или вставь текст вручную."
+      );
+    }
+    if (pdf.numPages > PDF_MAX_PAGES) {
+      text += `\n\n[…обрезано: взяты первые ${PDF_MAX_PAGES} из ${pdf.numPages} стр.]`;
+    }
+    return text;
+  } finally {
+    task.destroy().catch(() => {});
   }
-
-  let text = parts.join("\n\n").trim();
-  if (!text || text.length < 20) {
-    throw new Error(
-      "В PDF нет текстового слоя (похоже на скан). Сфотографируй страницы или вставь текст вручную."
-    );
-  }
-  if (pdf.numPages > PDF_MAX_PAGES) {
-    text += `\n\n[…обрезано: взяты первые ${PDF_MAX_PAGES} из ${pdf.numPages} стр.]`;
-  }
-  return text;
 }
 
 async function openPdf(file) {

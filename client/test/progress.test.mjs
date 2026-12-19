@@ -1,6 +1,6 @@
 // Расписание повторений и недельная статистика: node client/test/progress.test.mjs
 import assert from "node:assert/strict";
-import { addDays, dayKey, dueReviews, isDue, nextReview, nextStreak, weeklyStats } from "../src/progress.js";
+import { addDays, averageResultsByTest, dayKey, dueReviews, isDue, nextReview, nextStreak, weeklyStats } from "../src/progress.js";
 
 const now = new Date(2026, 10, 24);
 
@@ -34,5 +34,19 @@ const results = [
 ];
 assert.deepEqual(weeklyStats(results, now), { tests: 2, accuracy: 71 });
 assert.deepEqual(weeklyStats([], now), { tests: 0, accuracy: 0 });
+
+const attempts = [
+  { test_id: "t1", score: 2, total: 4, title: "Старый", created_at: { toMillis: () => 10 } },
+  { test_id: "t1", score: 4, total: 4, title: "Новый", created_at: { toMillis: () => 20 } },
+  { test_id: "t2", score: 3, total: 5, title: "Второй", created_at: { toMillis: () => 15 } },
+];
+const averaged = averageResultsByTest(attempts);
+assert.equal(averaged[0].id, "t1");
+assert.equal(averaged[0].title, "Новый");
+assert.equal(averaged[0].score, 3);
+assert.equal(averaged[0].total, 4);
+assert.equal(averaged[0].attempts, 2);
+assert.equal(averaged[1].attempts, 1);
+assert.deepEqual(averageResultsByTest([]), []);
 
 console.log("ok: progress");

@@ -5,7 +5,7 @@ import { EASE } from "../theme/theme";
 import { plural } from "../utils";
 import Loader from "../components/Loader";
 import Avatar from "../components/Avatar";
-import { listLeaderboard } from "../api/firestore";
+import { listLeaderboard } from "../api/firestore/library";
 
 const MEDAL_COLORS = ["#E5B94E", "#A9A9B8", "#C68B4E"];
 

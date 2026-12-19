@@ -14,7 +14,7 @@ import { writtenTaskByNumber } from "../useWritten";
 import { setScreenBack, setScreenTitle } from "../nav";
 import { deleteWrittenResult, saveWrittenResult, listWrittenResults } from "../writtenResults";
 import { downscaleImageFile } from "../api/files";
-import { countEge37Words, gradeWrittenEge37, parseWrittenTask37 } from "../api/backend";
+import { countEge37Words, gradeWrittenEge37, parseWrittenTask37 } from "../api/backend/ege37";
 import { useAiQueue, Spinner } from "../aiQueue";
 import { fuzzyScore } from "../fuzzy";
 

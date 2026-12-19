@@ -20,7 +20,7 @@ export const TRAINER_LIST = [
 export function trainerPath(id, level) {
   const trainer = TRAINER_LIST.find((item) => item.id === id);
   if (!trainer) return "/";
-  const subject = trainer.useSubject === "math-profile" ? "math" : trainer.useSubject;
-  const path = `/ege/${subject}/task-${trainer.task}/${trainer.id}`;
-  return level ? `${path}/${level}` : path;
+  const path = `/ege/${trainer.useSubject}/task-${trainer.task}`;
+  const full = trainer.useSubject === "math-profile" ? path : `${path}/${trainer.id}`;
+  return level ? `${full}/${level}` : full;
 }

@@ -18,7 +18,8 @@ import TestEditModal from "../components/TestEditModal";
 import useLongPress from "../hooks/useLongPress";
 import { useAiQueue, Spinner } from "../aiQueue";
 import { GhostNote, useGhostHold } from "../components/Ghost";
-import { getNote, listSubjects, copyNoteToSubject, listTestsForNotes, listPublicTestsForNote, updateNote, updateNoteSummary } from "../api/firestore";
+import { getNote, listSubjects, copyNoteToSubject, listTestsForNotes, updateNote, updateNoteSummary } from "../api/firestore";
+import { listPublicTestsForNote } from "../api/firestore/library";
 import { testSizeLabel, testDifficultyLabel, generateSummary, normalizeSummary } from "../api/backend";
 
 function testHasContent(t) {
@@ -94,7 +95,7 @@ function fallbackTitle(body) {
   return first ? first.slice(0, 48) : "";
 }
 
-/** Привести summary в один Markdown, где разделы — заголовки '##', подразделы — '###'. */
+/** Привести summary в один Markdown, где разделы — верхние заголовки '#', подразделы — '###'. */
 function summaryToText(summary) {
   if (typeof summary === "string" && summary.trim()) return summary.trim();
   if (Array.isArray(summary)) {
@@ -103,7 +104,7 @@ function summaryToText(summary) {
         const body = String(s?.body || s?.text || "").trim();
         if (!body) return "";
         const title = String(s?.title || "").trim() || fallbackTitle(body) || "Раздел";
-        return `## ${title}\n\n${body}`;
+        return `# ${title}\n\n${body}`;
       })
       .filter(Boolean)
       .join("\n\n")
@@ -189,7 +190,7 @@ function SummaryView({ summary, t }) {
   const sections = useMemo(() => sectionsFromMarkdown(text), [text]);
   const [open, setOpen] = useState(null);
   // Заголовки: конспект целиком, без свёртки.
-  if (noteStyle === "headings") return <MarkdownText text={text} t={t} />;
+  if (noteStyle === "headings") return <MarkdownText text={text} t={t} stickyHeadings />;
   // Без заголовков разобрать нечего — показываем Markdown как есть, а не пустоту.
   if (!sections.length) return <MarkdownText text={text} t={t} />;
   return (

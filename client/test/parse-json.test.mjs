@@ -1,78 +1,7 @@
 // Разбор JSON-ответа модели: node client/test/parse-json.test.mjs
-// Копия parseJSON из client/src/api/ai.js — важно поведение, а не экспорт.
+// Импортируем боевую реализацию, чтобы тест не расходился с приложением.
 import assert from "node:assert/strict";
-
-function repairJSONStringEscapes(json) {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < json.length; i++) {
-    const ch = json[i];
-    if (!inString) {
-      if (ch === '"') inString = true;
-      out += ch;
-      continue;
-    }
-    if (escaped) {
-      escaped = false;
-      if ('"\\/bfnrtu'.includes(ch)) out += ch;
-      else if (ch === "\n" || ch === "\r") out += "n";
-      else if (ch === "\t") out += "t";
-      else out += `\\${ch}`;
-      continue;
-    }
-    if (ch === "\\") { escaped = true; out += ch; continue; }
-    if (ch === "\n") { out += "\\n"; continue; }
-    if (ch === "\r") continue;
-    if (ch === "\t") { out += "\\t"; continue; }
-    if (ch === '"') inString = false;
-    out += ch;
-  }
-  return out;
-}
-
-function outermostObject(clean, index) {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = index; i < clean.length; i++) {
-    const ch = clean[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') { inString = true; continue; }
-    if (ch === "{") depth += 1;
-    else if (ch === "}" && --depth === 0) return clean.slice(index, i + 1);
-  }
-  return null;
-}
-
-function parseJSON(raw) {
-  const clean = String(raw).trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  if (!clean) throw new Error("AI вернул пустой ответ");
-
-  const start = clean.indexOf("{");
-  const candidates = [clean, start < 0 ? null : outermostObject(clean, start)];
-  for (const base of candidates) {
-    if (!base) continue;
-    for (const candidate of [base, repairJSONStringEscapes(base)]) {
-      let val;
-      try {
-        val = JSON.parse(candidate);
-      } catch {
-        continue;
-      }
-      if (val && typeof val === "object" && !Array.isArray(val)) return val;
-    }
-  }
-  throw new Error("Модель вернула невалидный JSON — попробуй ещё раз");
-}
+import { parseJSON } from "../src/api/ai/json.js";
 
 const summary = [
   { title: "Население", body: "### Плотность\n- $270$ чел/км$^2$.\n- Доля городских: более $84\\%$." },
@@ -98,7 +27,6 @@ assert.ok(fixed.summary[0].body.includes("\n"), "переносы строк в�
 
 // Валидный ответ обязан пройти БЕЗ починки и не измениться.
 assert.deepEqual(parseJSON(GOOD), JSON.parse(GOOD), "валидный JSON не трогаем");
-assert.equal(repairJSONStringEscapes(GOOD), GOOD, "repair идемпотентен на валидном JSON");
 
 // Обёртка и fence продолжают работать.
 assert.equal(parseJSON("Вот JSON:\n```json\n" + GOOD + "\n```").title, "Великобритания");

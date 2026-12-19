@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 
@@ -8,7 +8,7 @@ export default function Segmented({ options, value, onChange, style, labelStyle 
   const [cellW, setCellW] = useState(0);
   const idx = Math.max(0, options.findIndex((o) => o.v === value));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const measure = () => {
       const el = trackRef.current;
       if (el) setCellW((el.clientWidth - 6) / options.length);

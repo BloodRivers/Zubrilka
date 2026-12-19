@@ -3,7 +3,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 import useLongPress from "../hooks/useLongPress";
 
-export default function ListRow({ icon, title, sub, onClick, onLongPress, right, idx = 0, borderless, iconWrap }) {
+export default function ListRow({ icon, title, sub, onClick, onLongPress, right, idx = 0, borderless, iconWrap, animate = true }) {
   const { t } = useTheme();
   const long = useLongPress({ onClick, onLongPress });
 
@@ -25,7 +25,7 @@ export default function ListRow({ icon, title, sub, onClick, onLongPress, right,
         fontFamily: "inherit",
         WebkitTouchCallout: "none",
         userSelect: "none",
-        animation: `fadeUp 500ms ${EASE} both`,
+        animation: animate ? `fadeUp 500ms ${EASE} both` : undefined,
         animationDelay: `${idx * 60}ms`,
       }}
     >

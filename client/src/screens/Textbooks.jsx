@@ -13,13 +13,17 @@ import {
   updateTextbook,
 } from "../api/firestore";
 import { deleteBookPdf, getBookPdf, saveBookPdf } from "../bookStore";
+import { auth } from "../firebase";
+import { getCachedScreen, setCachedScreen } from "../screenCache";
 
 export default function Textbooks({ subjectId }) {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { alert } = useAlert();
-  const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `textbooks:${auth.currentUser?.uid || "guest"}:${subjectId}`;
+  const cached = getCachedScreen(cacheKey);
+  const [books, setBooks] = useState(() => cached ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [editTitle, setEditTitle] = useState("");
@@ -28,21 +32,30 @@ export default function Textbooks({ subjectId }) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = Boolean(getCachedScreen(cacheKey))) => {
+    if (!silent) setLoading(true);
     const list = await listTextbooks(subjectId);
     const withLocal = await Promise.all(
       list.map(async (b) => ({ ...b, local: !!(await getBookPdf(b.id)) }))
     );
     setBooks(withLocal);
+    setCachedScreen(cacheKey, withLocal);
     setLoading(false);
-  }, [subjectId]);
+  }, [subjectId, cacheKey]);
 
   useEffect(() => {
+    const nextCache = getCachedScreen(cacheKey);
+    if (nextCache) {
+      setBooks(nextCache);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     load().catch((e) => {
       alert("Не удалось загрузить учебники: " + (e?.message ?? ""));
       setLoading(false);
     });
-  }, [alert, load]);
+  }, [alert, load, cacheKey]);
 
   const add = async () => {
     if (!title.trim() || !file) {

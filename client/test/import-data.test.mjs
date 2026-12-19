@@ -1,6 +1,6 @@
 // Импорт выгрузки: node client/test/import-data.test.mjs
 import assert from "node:assert/strict";
-import { remapDoc, validateImport } from "../src/importData.js";
+import { remapDoc, sanitizeProfileForExport, validateImport } from "../src/importData.js";
 
 assert.throws(() => validateImport(null), /выгрузку/);
 assert.throws(() => validateImport({ subjects: [] }), /не выгрузка/);
@@ -26,5 +26,15 @@ assert.deepEqual(test, { note_ids: ["n2", "foreign"], subject_id: "s2", title: "
 
 const result = remapDoc({ id: "r1", user_id: "old", test_id: "t1", score: 4, total: 5 }, ids);
 assert.deepEqual(result, { test_id: "t2", score: 4, total: 5 });
+
+const exported = sanitizeProfileForExport({
+  name: "Ученик",
+  polza_key: "secret-key",
+  fcm_token: "push-token",
+  streak: { days: 3 },
+});
+assert.deepEqual(exported, { name: "Ученик", streak: { days: 3 } });
+assert.equal(sanitizeProfileForExport(null), null);
+assert.equal(sanitizeProfileForExport({ name: "X", polza_key: "k" }).polza_key, undefined);
 
 console.log("ok: import data");

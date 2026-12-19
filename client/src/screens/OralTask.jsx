@@ -6,7 +6,7 @@ import { oralTaskByNumber } from "../useOral";
 import { setScreenTitle, setQuizActive } from "../nav";
 import MicVisualizer from "../components/MicVisualizer";
 import { useAlert } from "../components/Alert";
-import { transcribeRecording } from "../api/ai";
+import { transcribeRecording } from "../api/ai/speech";
 import { gradeOral } from "../oralGrade";
 import { computeMetrics } from "../oralMetrics";
 import { saveOralResult, addOralDone } from "../oralResults";
@@ -349,7 +349,10 @@ export default function OralTask() {
     if (isInterview) {
       navigator.mediaDevices
         .getUserMedia({ audio: true })
-        .then(() => setMic("ready"))
+        .then((stream) => {
+          stream.getTracks().forEach((track) => track.stop());
+          setMic("ready");
+        })
         .catch(() => setMic("denied"));
       setEnded(false);
       beginInterview();

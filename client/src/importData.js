@@ -11,6 +11,15 @@ export function validateImport(data) {
   return data;
 }
 
+/** Профиль для выгрузки: без платёжного ключа и push-токена. */
+export function sanitizeProfileForExport(profile) {
+  if (!profile) return null;
+  const safe = { ...profile };
+  delete safe.polza_key;
+  delete safe.fcm_token;
+  return safe;
+}
+
 export function remapDoc(old, ids) {
   const doc = { ...old };
   delete doc.id;

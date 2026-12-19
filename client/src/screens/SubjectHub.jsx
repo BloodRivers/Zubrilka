@@ -9,14 +9,17 @@ import Modal from "../components/Modal";
 import FieldLabel from "../components/FieldLabel";
 import useLongPress from "../hooks/useLongPress";
 import { GhostCards, useGhostHold } from "../components/Ghost";
-import { averageResultsByTest } from "../components/ResultCard";
+import { averageResultsByTest } from "../progress";
 import Segmented from "../components/Segmented";
 import TestEditModal from "../components/TestEditModal";
-import { listNotes, getSubject, updateNote, deleteNote, listResults, setNotePublic, listTestsForSubject, listTextbooks } from "../api/firestore";
+import { listNotes, getSubject, updateNote, deleteNote, setNotePublic, listTestsForSubject, listTextbooks } from "../api/firestore";
+import { listResults } from "../api/firestore/results";
 import Textbooks from "./Textbooks";
 import { testSizeLabel, testDifficultyLabel } from "../api/backend";
 import { setScreenTitle } from "../nav";
 import Switch from "../components/Switch";
+import { auth } from "../firebase";
+import { getCachedScreen, setCachedScreen } from "../screenCache";
 
 function ToggleRow({ label, hint, on, onToggle, t, style }) {
   return (
@@ -204,21 +207,23 @@ export default function SubjectHub() {
   const { subjectId } = useParams();
   const navigate = useNavigate();
   const { alert } = useAlert();
-  const [notes, setNotes] = useState([]);
-  const [tests, setTests] = useState([]);
-  const [books, setBooks] = useState([]);
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `subject:${auth.currentUser?.uid || "guest"}:${subjectId}`;
+  const cached = getCachedScreen(cacheKey);
+  const [notes, setNotes] = useState(() => cached?.notes ?? []);
+  const [tests, setTests] = useState(() => cached?.tests ?? []);
+  const [books, setBooks] = useState(() => cached?.books ?? []);
+  const [results, setResults] = useState(() => cached?.results ?? []);
+  const [loading, setLoading] = useState(!cached);
   const showGhost = useGhostHold(loading);
-  const [subjectName, setSubjectName] = useState("");
+  const [subjectName, setSubjectName] = useState(() => cached?.subjectName ?? "");
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingTest, setEditingTest] = useState(null);
   const [tab, setTab] = useState("notes");
   const location = useLocation();
 
-  const load = async () => {
-    setLoading(true);
+  const load = async ({ silent = Boolean(getCachedScreen(cacheKey)) } = {}) => {
+    if (!silent) setLoading(true);
     const [subj, ns, rs, bs] = await Promise.all([
       getSubject(subjectId).catch(() => null),
       listNotes(subjectId).catch(() => []),
@@ -238,12 +243,33 @@ export default function SubjectHub() {
         || (r.note_ids || []).some((id) => ids.includes(id))
         || ts.some((t) => t.id === r.test_id)
     );
-    setResults(averageResultsByTest(filtered));
+    const averaged = averageResultsByTest(filtered);
+    setResults(averaged);
+    setCachedScreen(cacheKey, {
+      subjectName: subj?.name || "",
+      notes: ns,
+      tests: ts,
+      books: bs,
+      results: averaged,
+    });
     setLoading(false);
   };
 
   useEffect(() => {
     setTab(location.state?.tab === "tests" ? "tests" : "notes");
+    const nextCache = getCachedScreen(cacheKey);
+    if (nextCache) {
+      setNotes(nextCache.notes);
+      setTests(nextCache.tests);
+      setBooks(nextCache.books);
+      setResults(nextCache.results);
+      setSubjectName(nextCache.subjectName || "");
+      setLoading(false);
+      if (nextCache.subjectName) setScreenTitle(nextCache.subjectName);
+    } else {
+      setLoading(true);
+      setSubjectName("");
+    }
     load();
     return () => setScreenTitle(null);
   }, [subjectId]);

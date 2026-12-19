@@ -1,6 +1,6 @@
-// Задания устной части ЕГЭ по английскому: node client/test/ege-oral.test.mjs
+// Задания устной части ЕГЭ по английскому: node client/test/use-oral.test.mjs
 import assert from "node:assert/strict";
-import { ORAL_TASKS, oralTaskByNumber, pickRandomVariant } from "../src/egeOral.js";
+import { ORAL_TASKS, oralTaskByNumber, pickRandomVariant } from "../src/useOral.js";
 
 assert.equal(ORAL_TASKS.length, 3, "1-е, 2-е и 3-е задания");
 
