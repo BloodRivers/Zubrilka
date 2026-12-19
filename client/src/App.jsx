@@ -481,6 +481,7 @@ function Shell() {
               <Route path="/ege/math-profile/task-15" element={<Trainer slug="math-inequalities" />} />
               <Route path="/ege/:subject/:task/:slug/:level" element={<Trainer />} />
               <Route path="/ege/:subject/:task/:slug" element={<Trainer />} />
+              <Route path="/ege/:subject/:task" element={<Trainer />} />
               <Route path="/trainer/:slug/:level" element={<Trainer />} />
               <Route path="/trainer/:slug" element={<Trainer />} />
               <Route path="/ege/:slug" element={<UseHub />} />

@@ -21,6 +21,7 @@ export function trainerPath(id, level) {
   const trainer = TRAINER_LIST.find((item) => item.id === id);
   if (!trainer) return "/";
   const path = `/ege/${trainer.useSubject}/task-${trainer.task}`;
-  const full = trainer.useSubject === "math-profile" ? path : `${path}/${trainer.id}`;
+  const onlyInTask = TRAINER_LIST.filter((x) => x.useSubject === trainer.useSubject && String(x.task) === String(trainer.task)).length === 1;
+  const full = trainer.useSubject === "math-profile" || onlyInTask ? path : `${path}/${trainer.id}`;
   return level ? `${full}/${level}` : full;
 }

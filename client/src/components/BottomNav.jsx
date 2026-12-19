@@ -25,7 +25,7 @@ export default function BottomNav({ confirmLeave }) {
   const navigate = useNavigate();
   const isGuest = !!auth.currentUser?.isAnonymous;
 
-  if (/\/quiz(\/|$)/.test(location.pathname) || /^\/trainer\//.test(location.pathname)) return null;
+  if (/\/quiz(\/|$)/.test(location.pathname) || /^\/trainer\//.test(location.pathname) || /^\/ege(\/|$)/.test(location.pathname)) return null;
 
   const roots = isGuest ? GUEST_TAB_ROOTS : TAB_ROOTS;
   const meta = isGuest ? GUEST_TAB_META : FULL_TAB_META;

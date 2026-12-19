@@ -123,7 +123,33 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     border: 2px solid transparent;
     background-clip: padding-box;
   }
+
+  .code-editor-scroll, .code-output-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--code-scrollbar-thumb) transparent;
+    scrollbar-gutter: stable;
+  }
+  .code-editor-scroll::selection { background: rgba(128, 128, 128, 0.38); color: transparent; }
+  .code-editor-scroll::-moz-selection { background: rgba(128, 128, 128, 0.38); color: transparent; }
+  .code-editor-scroll::-webkit-scrollbar, .code-output-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+  .code-editor-scroll::-webkit-scrollbar-track, .code-output-scroll::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
+  .code-editor-scroll::-webkit-scrollbar-thumb, .code-output-scroll::-webkit-scrollbar-thumb {
+    background: var(--code-scrollbar-thumb);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  .code-editor-scroll::-webkit-scrollbar-thumb:hover, .code-output-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--code-scrollbar-hover);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
 }
+
+.out-resizer-grip { width: 36px; height: 3px; border-radius: 999px; background: currentColor; opacity: 0.5; }
+.out-resizer:hover .out-resizer-grip { opacity: 1; }
+.code-editor-caret { width: 1.5px; transition: left 90ms ease-out, top 90ms ease-out; animation: codeEditorCaretBlink 1s ease-in-out 0.5s infinite; }
+@keyframes codeEditorCaretBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
@@ -288,11 +314,17 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
   pointer-events: none;
 }
 
-/* Informatics task 2: LeetCode-style split on desktop */
-.inf2-split { display: flex; flex-direction: column; min-height: calc(100dvh - 160px); }
-.inf2-work { margin-top: 16px; display: flex; flex-direction: column; min-height: 0; }
-@media (min-width: 900px) {
-  .inf2-split { flex-direction: row; align-items: stretch; gap: 28px; }
+/* Informatics task 2: LeetCode-style split on desktop only (mouse/keyboard input) */
+.inf2-split { display: flex; flex-direction: column; }
+.inf2-work { display: none; }
+.inf2-desktop-hint { display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .inf2-desktop-hint { display: none; }
+  .inf2-split { min-height: calc(100dvh - 160px); }
+  .inf2-work { display: flex; flex-direction: column; min-height: 0; margin-top: 16px; }
   .inf2-task, .inf2-work { flex: 1 1 0; min-width: 0; min-height: 0; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .inf2-split { flex-direction: row; align-items: stretch; gap: 28px; }
   .inf2-work { margin-top: 0; }
 }

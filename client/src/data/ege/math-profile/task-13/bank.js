@@ -126,13 +126,13 @@ x=\pi k,\quad k\in\mathbb Z
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-\tan x-1=0
+\tg x-1=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=1
+\tg x=1
 \]
 
 \[
@@ -798,12 +798,12 @@ x=\frac{2\pi}{3}+2\pi k,\quad k\in\mathbb Z
     id: 9,
     source: "Claude",
     type: "Тригонометрическое",
-    equation: String.raw`\sqrt3\tan^2x+(\sqrt3-1)\tan x-1=0`,
+    equation: String.raw`\sqrt3\tg^2x+(\sqrt3-1)\tg x-1=0`,
     interval: String.raw`[\frac{5\pi}{2};4\pi]`,
     reference: String.raw`x=-\frac{\pi}{4}+\pi k;\ x=\frac{\pi}{6}+\pi k,\ k\in\mathbb Z;\quad на отрезке:\ x=\frac{11\pi}{4};\ \frac{19\pi}{6};\ \frac{15\pi}{4}.`,
     explanation: String.raw`**1. Выполняем замену.**
 
-Обозначим \(t=\tan x\):
+Обозначим \(t=\tg x\):
 
 \[
 \sqrt3t^2+(\sqrt3-1)t-1=0
@@ -825,13 +825,13 @@ t_1=-1,\qquad t_2=\frac{1}{\sqrt3}
 
 **3. Возвращаемся к исходной переменной.**
 
-Случай \(\tan x=-1\):
+Случай \(\tg x=-1\):
 
 \[
 x=-\frac{\pi}{4}+\pi k,\quad k\in\mathbb Z
 \]
 
-Случай \(\tan x=\frac{1}{\sqrt3}\):
+Случай \(\tg x=\frac{1}{\sqrt3}\):
 
 \[
 x=\frac{\pi}{6}+\pi k,\quad k\in\mathbb Z
@@ -1662,12 +1662,12 @@ x=2\pi k,\quad k\in\mathbb Z
     id: 18,
     source: "Claude",
     type: "Тригонометрическое",
-    equation: String.raw`\sqrt3\tan^2x-(\sqrt3+1)\tan x+1=0`,
+    equation: String.raw`\sqrt3\tg^2x-(\sqrt3+1)\tg x+1=0`,
     interval: String.raw`[\frac{9\pi}{2};6\pi]`,
     reference: String.raw`x=\frac{\pi}{4}+\pi k;\ x=\frac{\pi}{6}+\pi k,\ k\in\mathbb Z;\quad на отрезке:\ x=\frac{31\pi}{6};\ \frac{21\pi}{4}.`,
     explanation: String.raw`**1. Выполняем замену.**
 
-Обозначим \(t=\tan x\):
+Обозначим \(t=\tg x\):
 
 \[
 \sqrt3t^2-(\sqrt3+1)t+1=0
@@ -1689,13 +1689,13 @@ t_1=1,\qquad t_2=\frac{1}{\sqrt3}
 
 **3. Возвращаемся к исходной переменной.**
 
-Случай \(\tan x=1\):
+Случай \(\tg x=1\):
 
 \[
 x=\frac{\pi}{4}+\pi k,\quad k\in\mathbb Z
 \]
 
-Случай \(\tan x=\frac{1}{\sqrt3}\):
+Случай \(\tg x=\frac{1}{\sqrt3}\):
 
 \[
 x=\frac{\pi}{6}+\pi k,\quad k\in\mathbb Z
@@ -2004,12 +2004,12 @@ x=\frac{\pi}{2}+\pi k,\quad k\in\mathbb Z
     id: 22,
     source: "Claude",
     type: "Тригонометрическое",
-    equation: String.raw`\tan^2x-(1+\sqrt3)\tan x+\sqrt3=0`,
+    equation: String.raw`\tg^2x-(1+\sqrt3)\tg x+\sqrt3=0`,
     interval: String.raw`[\pi;\frac{5\pi}{2}]`,
     reference: String.raw`x=\frac{\pi}{4}+\pi k;\ x=\frac{\pi}{3}+\pi k,\ k\in\mathbb Z;\quad на отрезке:\ x=\frac{5\pi}{4};\ \frac{4\pi}{3};\ \frac{9\pi}{4};\ \frac{7\pi}{3}.`,
     explanation: String.raw`**1. Выполняем замену.**
 
-Обозначим \(t=\tan x\):
+Обозначим \(t=\tg x\):
 
 \[
 t^2-(1+\sqrt3)t+\sqrt3=0
@@ -2025,13 +2025,13 @@ t_1=1,\qquad t_2=\sqrt3
 
 **3. Возвращаемся к исходной переменной.**
 
-Случай \(\tan x=1\):
+Случай \(\tg x=1\):
 
 \[
 x=\frac{\pi}{4}+\pi k,\quad k\in\mathbb Z
 \]
 
-Случай \(\tan x=\sqrt3\):
+Случай \(\tg x=\sqrt3\):
 
 \[
 x=\frac{\pi}{3}+\pi k,\quad k\in\mathbb Z
@@ -2257,12 +2257,12 @@ x=\frac{\pi}{2}+2\pi k,\quad k\in\mathbb Z
     id: 25,
     source: "Claude",
     type: "Тригонометрическое",
-    equation: String.raw`\sqrt3\tan^2x-2\tan x-\sqrt3=0`,
+    equation: String.raw`\sqrt3\tg^2x-2\tg x-\sqrt3=0`,
     interval: String.raw`[-\frac{7\pi}{2};-2\pi]`,
     reference: String.raw`x=\frac{\pi}{3}+\pi k;\ x=-\frac{\pi}{6}+\pi k,\ k\in\mathbb Z;\quad на отрезке:\ x=-\frac{19\pi}{6};\ -\frac{8\pi}{3};\ -\frac{13\pi}{6}.`,
     explanation: String.raw`**1. Выполняем замену.**
 
-Обозначим \(t=\tan x\):
+Обозначим \(t=\tg x\):
 
 \[
 \sqrt3t^2-2t-\sqrt3=0
@@ -2284,13 +2284,13 @@ t_1=\sqrt3,\qquad t_2=-\frac{1}{\sqrt3}
 
 **3. Возвращаемся к исходной переменной.**
 
-Случай \(\tan x=\sqrt3\):
+Случай \(\tg x=\sqrt3\):
 
 \[
 x=\frac{\pi}{3}+\pi k,\quad k\in\mathbb Z
 \]
 
-Случай \(\tan x=-\frac{1}{\sqrt3}\):
+Случай \(\tg x=-\frac{1}{\sqrt3}\):
 
 \[
 x=-\frac{\pi}{6}+\pi k,\quad k\in\mathbb Z
@@ -2679,7 +2679,7 @@ x=\pi k,\quad k\in\mathbb Z
 Здесь \(\cos x\ne0\). Делим на \(\cos x\):
 
 \[
-\tan x=1
+\tg x=1
 \]
 
 Отсюда:
@@ -3207,13 +3207,13 @@ x=\pm\frac{\pi}{6}+2\pi k,\quad k\in\mathbb Z
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-\sqrt3\tan x+3=0
+\sqrt3\tg x+3=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=-\sqrt3
+\tg x=-\sqrt3
 \]
 
 \[
@@ -3573,12 +3573,12 @@ x=\frac{\pi k}{2},\quad k\in\mathbb Z
     id: 38,
     source: "Claude",
     type: "Тригонометрическое",
-    equation: String.raw`\tan^2x+(\sqrt3-1)\tan x-\sqrt3=0`,
+    equation: String.raw`\tg^2x+(\sqrt3-1)\tg x-\sqrt3=0`,
     interval: String.raw`[2\pi;\frac{7\pi}{2}]`,
     reference: String.raw`x=\frac{\pi}{4}+\pi k;\ x=-\frac{\pi}{3}+\pi k,\ k\in\mathbb Z;\quad на отрезке:\ x=\frac{9\pi}{4};\ \frac{8\pi}{3};\ \frac{13\pi}{4}.`,
     explanation: String.raw`**1. Выполняем замену.**
 
-Обозначим \(t=\tan x\):
+Обозначим \(t=\tg x\):
 
 \[
 t^2+(\sqrt3-1)t-\sqrt3=0
@@ -3594,13 +3594,13 @@ t_1=1,\qquad t_2=-\sqrt3
 
 **3. Возвращаемся к исходной переменной.**
 
-Случай \(\tan x=1\):
+Случай \(\tg x=1\):
 
 \[
 x=\frac{\pi}{4}+\pi k,\quad k\in\mathbb Z
 \]
 
-Случай \(\tan x=-\sqrt3\):
+Случай \(\tg x=-\sqrt3\):
 
 \[
 x=-\frac{\pi}{3}+\pi k,\quad k\in\mathbb Z
@@ -3799,7 +3799,7 @@ x=\pi k,\quad k\in\mathbb Z
 Здесь \(\cos x\ne0\) (иначе и \(\sin x=0\)). Делим на \(\cos x\):
 
 \[
-\tan x=\sqrt3
+\tg x=\sqrt3
 \]
 
 Отсюда:
@@ -4642,13 +4642,13 @@ x=-\frac{\pi}{2}+2\pi k,\quad k\in\mathbb Z
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-\sqrt3\tan x-3=0
+\sqrt3\tg x-3=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=\sqrt3
+\tg x=\sqrt3
 \]
 
 \[
@@ -5056,7 +5056,7 @@ x=\frac{\pi}{2}+\pi k,\quad k\in\mathbb Z
 Здесь \(\cos x\ne0\). Делим на \(\sqrt3\cos x\):
 
 \[
-\tan x=\frac{1}{\sqrt3}
+\tg x=\frac{1}{\sqrt3}
 \]
 
 Отсюда:
@@ -5132,13 +5132,13 @@ x=\frac{\pi}{6}+\pi k,\quad k\in\mathbb Z
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-\sqrt3\tan x-1=0
+\sqrt3\tg x-1=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=\frac{1}{\sqrt3}
+\tg x=\frac{1}{\sqrt3}
 \]
 
 \[
@@ -5263,13 +5263,13 @@ t^2=2\quad\text{или}\quad t^2=4
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-3\tan x-\sqrt3=0
+3\tg x-\sqrt3=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=\frac{1}{\sqrt3}
+\tg x=\frac{1}{\sqrt3}
 \]
 
 \[
@@ -5527,7 +5527,7 @@ x=\frac{\pi}{2}+\pi k,\quad k\in\mathbb Z
 Здесь \(\cos x\ne0\). Делим на \(\sqrt3\cos x\):
 
 \[
-\tan x=-\frac{1}{\sqrt3}
+\tg x=-\frac{1}{\sqrt3}
 \]
 
 Отсюда:
@@ -5685,13 +5685,13 @@ x=\pm\frac{\pi}{6}+2\pi k,\quad k\in\mathbb Z
 Если \(\cos x=0\), то из уравнения следует \(\sin x=0\), что невозможно одновременно. Делим на \(\cos x\ne0\):
 
 \[
-3\tan x+\sqrt3=0
+3\tg x+\sqrt3=0
 \]
 
 **4. Решаем уравнение.**
 
 \[
-\tan x=-\frac{1}{\sqrt3}
+\tg x=-\frac{1}{\sqrt3}
 \]
 
 \[

@@ -266,7 +266,7 @@ export default function InformaticsTask2Trainer() {
           backLabel="Вернуться к ЕГЭ"
         />
       ) : current ? (
-        <div className="inf2-split" style={{ padding: "20px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, marginTop: 12, minHeight: "calc(100dvh - 160px)" }}>
+        <div className="inf2-split" style={{ padding: "20px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, marginTop: 12 }}>
           <div className="inf2-task">
           <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>
             Случайная задача
@@ -347,47 +347,28 @@ export default function InformaticsTask2Trainer() {
               </span>
             )}
           </div>
+
+          <div className="inf2-desktop-hint" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.sub, fontSize: 12, lineHeight: 1.5 }}>
+            На компьютере в этом задании есть редактор кода Python — можно написать решение и проверить его прямо здесь.
+          </div>
           </div>
 
           <div className="inf2-work">
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
-              <span style={{ color: t.text, fontSize: 13, fontWeight: 700 }}>Решение на Python</span>
-            </div>
-            <div style={{ flex: 1, minHeight: 260, display: "flex", flexDirection: "column" }}>
             <CodeEditor
+              title="Python"
               value={code}
               onChange={setCode}
               onRun={() => !runDisabled && py.run(code)}
               running={py.running || py.status === "loading"}
               height="100%"
-              attachedOutput
-            />
-
-            <div
-              aria-live="polite"
-                style={{
-                  minHeight: "calc(1.5em + 20px)",
-                  maxHeight: "calc(4.5em + 20px)",
-                  padding: "10px 12px",
-                  borderRadius: "0 0 14px 14px",
-                  border: `1px solid ${out?.error ? t.danger : t.border}`,
-                  borderTop: "none",
-                  background: t.bg,
-                  fontFamily: MONO,
-                  fontSize: 12,
-                  lineHeight: 1.5,
-                  whiteSpace: "pre-wrap",
-                  overflow: "auto",
-                }}
-              >
-                {out?.stdout && <div style={{ color: t.text }}>{out.stdout}</div>}
-                {out?.stderr && <div style={{ color: t.sub }}>{out.stderr}</div>}
-                {out?.value && <div style={{ color: t.sub }}>→ {out.value}</div>}
-                {out?.error && <div style={{ color: t.danger }}>{out.error}</div>}
-                {noOutput && <div style={{ color: t.sub }}>Программа ничего не вывела. Добавь print(...)</div>}
-              </div>
-
-            </div>
+              outputError={!!out?.error}
+            >
+              {out?.stdout && <div style={{ color: t.text }}>{out.stdout}</div>}
+              {out?.stderr && <div style={{ color: t.sub }}>{out.stderr}</div>}
+              {out?.value && <div style={{ color: t.sub }}>→ {out.value}</div>}
+              {out?.error && <div style={{ color: t.danger }}>{out.error}</div>}
+              {noOutput && <div style={{ color: t.sub }}>Программа ничего не вывела. Добавь print(...)</div>}
+            </CodeEditor>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
               {py.status === "error" && <span style={{ color: t.danger, fontSize: 12 }}>{py.error}</span>}
               {py.status === "loading" && <span style={{ color: t.sub, fontSize: 12 }}>первый запуск ~10–15 с</span>}

@@ -14,11 +14,17 @@ import ExpressiveMeansTheory from "./ExpressiveMeansTheory";
 import InformaticsTask2Trainer from "./InformaticsTask2Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
 import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
+import { TRAINER_LIST } from "../data/ege/trainers";
 
 export default function Trainer({ slug: slugProp }) {
   const params = useParams();
-  const slug = slugProp || params.slug;
-  const { level } = params;
+  let slug = slugProp || params.slug;
+  const { level, subject, task } = params;
+  if (!slug && subject && task) {
+    const taskNum = String(task).replace(/^task-/, "");
+    const match = TRAINER_LIST.find((x) => x.useSubject === subject && String(x.task) === taskNum);
+    if (match) slug = match.id;
+  }
   if (slug === "paronyms") return <ParonymsTrainer />;
   if (slug === "pronouns") return <PronounsTrainer level={level} />;
   if (slug === "adverbs") return <AdverbsTrainer level={level} />;
