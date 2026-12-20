@@ -94,6 +94,15 @@ export function onScreenTitle(fn) {
   return () => titleListeners.delete(fn);
 }
 
+// Момент последнего входа на экран (ставит ScreenTransition). По нему отличаем вход от переключения вкладок.
+let screenEnterAt = 0;
+export function markScreenEnter() {
+  screenEnterAt = performance.now();
+}
+export function msSinceScreenEnter() {
+  return performance.now() - screenEnterAt;
+}
+
 // Экраны с внутренней навигацией могут перехватить кнопку «назад» в шапке.
 let screenBack = null;
 export function setScreenBack(fn) {

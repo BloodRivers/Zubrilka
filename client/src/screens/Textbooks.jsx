@@ -15,6 +15,7 @@ import {
 import { deleteBookPdf, getBookPdf, saveBookPdf } from "../bookStore";
 import { auth } from "../firebase";
 import { getCachedScreen, setCachedScreen } from "../screenCache";
+import { GhostBooks } from "../components/Ghost";
 
 export default function Textbooks({ subjectId }) {
   const { t } = useTheme();
@@ -135,7 +136,7 @@ export default function Textbooks({ subjectId }) {
       </div>
 
       {loading ? (
-        <div style={{ color: t.sub, fontSize: 14, padding: "20px 4px" }}>Загружаем…</div>
+        <GhostBooks count={3} />
       ) : books.length === 0 ? (
         <div style={{ color: t.sub, fontSize: 14, lineHeight: 1.5, padding: "20px 4px" }}>
           Пока нет учебников. Добавь PDF — и он откроется здесь же, без фотографий.

@@ -8,7 +8,7 @@ import Button from "../components/Button";
 import Modal from "../components/Modal";
 import FieldLabel from "../components/FieldLabel";
 import useLongPress from "../hooks/useLongPress";
-import { GhostCards, useGhostHold } from "../components/Ghost";
+import { GhostNoteCards, useGhostHold } from "../components/Ghost";
 import { averageResultsByTest } from "../progress";
 import Segmented from "../components/Segmented";
 import TestEditModal from "../components/TestEditModal";
@@ -207,6 +207,8 @@ export default function SubjectHub() {
   const { subjectId } = useParams();
   const navigate = useNavigate();
   const { alert } = useAlert();
+  const location = useLocation();
+  const nameHint = location.state?.subjectName || "";
   const cacheKey = `subject:${auth.currentUser?.uid || "guest"}:${subjectId}`;
   const cached = getCachedScreen(cacheKey);
   const [notes, setNotes] = useState(() => cached?.notes ?? []);
@@ -215,12 +217,11 @@ export default function SubjectHub() {
   const [results, setResults] = useState(() => cached?.results ?? []);
   const [loading, setLoading] = useState(!cached);
   const showGhost = useGhostHold(loading);
-  const [subjectName, setSubjectName] = useState(() => cached?.subjectName ?? "");
+  const [subjectName, setSubjectName] = useState(() => cached?.subjectName ?? nameHint);
   const [editing, setEditing] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingTest, setEditingTest] = useState(null);
   const [tab, setTab] = useState("notes");
-  const location = useLocation();
 
   const load = async ({ silent = Boolean(getCachedScreen(cacheKey)) } = {}) => {
     if (!silent) setLoading(true);
@@ -230,8 +231,9 @@ export default function SubjectHub() {
       listResults().catch(() => []),
       listTextbooks(subjectId).catch(() => []),
     ]);
-    setSubjectName(subj?.name || "");
-    setScreenTitle(subj?.name || "");
+    const resolvedName = subj?.name || nameHint;
+    setSubjectName(resolvedName);
+    setScreenTitle(resolvedName);
     setNotes(ns);
     setBooks(bs);
     const ids = ns.map((n) => n.id);
@@ -268,7 +270,12 @@ export default function SubjectHub() {
       if (nextCache.subjectName) setScreenTitle(nextCache.subjectName);
     } else {
       setLoading(true);
-      setSubjectName("");
+      setNotes([]);
+      setTests([]);
+      setBooks([]);
+      setResults([]);
+      setSubjectName(nameHint);
+      if (nameHint) setScreenTitle(nameHint);
     }
     load();
     return () => setScreenTitle(null);
@@ -314,8 +321,8 @@ export default function SubjectHub() {
         style={{ marginBottom: 20 }}
       />
 
-      {showGhost ? (
-        <GhostCards count={4} />
+      {showGhost && tab !== "books" ? (
+        <GhostNoteCards count={4} />
       ) : tab === "notes" ? (
         <>
           {sorted.map((n, idx) => (

@@ -5,16 +5,16 @@ import { shuffle } from "../utils";
 import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
+import TabFade from "../components/TabFade";
 import TheoryCard from "../components/TheoryCard";
 import CodeEditor, { CodeBlock } from "../components/CodeEditor";
 import usePython from "../hooks/usePython";
 import { TRAINER_LIST } from "../data/ege/trainers";
 import { sfx } from "../sfx";
 import { setQuizActive } from "../nav";
-import { INF_TASK2 } from "../data/ege/informatics/task-2";
-import { INF_TASK2_THEORY } from "../data/ege/informatics/task-2";
+import { BANK, THEORY } from "../data/ege/informatics/task-2";
 
-const TOTAL = INF_TASK2.length;
+const TOTAL = BANK.length;
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const EMPTY_OUTPUT = {};
 
@@ -147,7 +147,7 @@ export default function InformaticsTask2Trainer() {
   };
 
   const start = () => {
-    const q = shuffle(INF_TASK2);
+    const q = shuffle(BANK);
     queueRef.current = q;
     setCurrent(q.shift());
     setInput("");
@@ -239,11 +239,13 @@ export default function InformaticsTask2Trainer() {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
+        <TabFade key="theory">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
-          {INF_TASK2_THEORY.map((g) => (
+          {THEORY.map((g) => (
             <TheoryCard key={g.title} group={g}>{g.code && <CodeBlock code={g.code} />}</TheoryCard>
           ))}
         </div>
+        </TabFade>
       </div>
     );
   }
@@ -251,6 +253,7 @@ export default function InformaticsTask2Trainer() {
     return (
     <div style={{ paddingTop: 4 }}>
       {renderTop()}
+      <TabFade key="train">
 
       {done ? (
         <TrainerDone
@@ -378,6 +381,7 @@ export default function InformaticsTask2Trainer() {
           </div>
         </div>
       ) : null}
+      </TabFade>
     </div>
   );
 }

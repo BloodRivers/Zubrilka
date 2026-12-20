@@ -6,6 +6,7 @@ import TrainerDone from "../components/TrainerDone";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
 import Stat from "../components/Stat";
+import TabFade from "../components/TabFade";
 import { TRAINER_LIST } from "../data/ege/trainers";
 import useQuizQueue from "../hooks/useQuizQueue";
 import { setQuizActive } from "../nav";
@@ -120,6 +121,7 @@ export default function RootsTrainer() {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
+        <TabFade key="theory">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
           {THEORY.map((g) => (
             <div key={g.title} style={{ borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, padding: "18px 18px 14px" }}>
@@ -155,6 +157,7 @@ export default function RootsTrainer() {
             </div>
           </div>
         </div>
+        </TabFade>
       </div>
     );
   }
@@ -164,6 +167,7 @@ export default function RootsTrainer() {
   return (
     <div style={{ paddingTop: 4 }}>
       {renderTop()}
+      <TabFade key="train">
       <div style={{ display: "flex", gap: 8, marginBottom: 10, marginTop: 12 }}>
         <Stat label="Серия" value={streak} tint={t.success} />
         <Stat label="Осталось" value={remaining} />
@@ -247,6 +251,7 @@ export default function RootsTrainer() {
           )}
         </div>
       )}
+      </TabFade>
     </div>
   );
 }

@@ -151,8 +151,16 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .code-editor-caret { width: 1.5px; transition: left 90ms ease-out, top 90ms ease-out; animation: codeEditorCaretBlink 1s ease-in-out 0.5s infinite; }
 @keyframes codeEditorCaretBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
+/* --fade-shift задаёт ScreenTransition: 0px, пока экран въезжает вбок, чтобы движения не складывались в диагональ.
+   @property нужен, чтобы возврат сдвига был плавным и не дёргал анимации в полёте. */
+@property --fade-shift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 10px;
+}
+
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(var(--fade-shift, 10px)); }
   to { opacity: 1; transform: translateY(0); }
 }
 

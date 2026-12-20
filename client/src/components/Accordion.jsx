@@ -2,10 +2,16 @@ import { ChevronRight } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
 
-export default function Accordion({ title, open, onToggle, children }) {
+export default function Accordion({ title, open, onToggle, children, idx = 0, animate = true }) {
   const { t } = useTheme();
   return (
-    <div style={{ borderBottom: `1px solid ${t.border}` }}>
+    <div
+      style={{
+        borderBottom: `1px solid ${t.border}`,
+        animation: animate ? `fadeUp 460ms ${EASE} backwards` : undefined,
+        animationDelay: `${idx * 50}ms`,
+      }}
+    >
       <button
         onClick={onToggle}
         className="rowpress"

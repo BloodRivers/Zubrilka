@@ -69,6 +69,46 @@ export function tokenLines(tokens) {
   return lines;
 }
 
+const BRACKET_LEVELS = 3;
+const BRACKET_PAIRS = { ")": "(", "]": "[", "}": "{" };
+
+/**
+ * Красит скобки по глубине вложенности: cls = bracket0..bracket2 по кругу.
+ * Скобки без пары получают cls = bracketErr. Комментарии и строки не трогает.
+ * Склейка text остаётся равной исходному коду.
+ */
+export function colorBrackets(tokens) {
+  const out = [];
+  const stack = [];
+  for (const tok of tokens) {
+    if (tok.cls !== null || !/[()[\]{}]/.test(tok.text)) {
+      out.push(tok);
+      continue;
+    }
+    for (const part of tok.text.split(/([()[\]{}])/)) {
+      if (!part) continue;
+      if (part in BRACKET_PAIRS) {
+        const top = stack[stack.length - 1];
+        if (top && top.ch === BRACKET_PAIRS[part]) {
+          stack.pop();
+          out.push({ text: part, cls: `bracket${top.level}` });
+        } else {
+          out.push({ text: part, cls: "bracketErr" });
+        }
+      } else if (/^[([{]$/.test(part)) {
+        const level = stack.length % BRACKET_LEVELS;
+        stack.push({ ch: part, level, index: out.length });
+        out.push({ text: part, cls: `bracket${level}` });
+      } else {
+        out.push({ text: part, cls: null });
+      }
+    }
+  }
+  // Открывающие скобки без пары тоже считаются ошибкой.
+  for (const { index } of stack) out[index] = { text: out[index].text, cls: "bracketErr" };
+  return out;
+}
+
 /** Курсор внутри комментария или строки в кавычках? */
 export function isInLiteral(tokens, pos) {
   let offset = 0;
@@ -88,14 +128,108 @@ export function wordBefore(value, pos) {
   return value.slice(0, pos).match(/[A-Za-z_]\w*$/)?.[0] || "";
 }
 
-/** Имена из кода (без комментариев и строк) плюс слова Python. */
-export function collectSymbols(tokens) {
+/**
+ * Имена из кода (без комментариев и строк) плюс слова Python.
+ * typing — слово под курсором. Если оно встречается в коде один раз и не входит в слова Python,
+ * это недописанный текст, а не имя, и подсказкой оно не становится.
+ */
+export function collectSymbols(tokens, typing = "") {
   const names = new Set(BASE_WORDS);
+  const counts = new Map();
   for (const tok of tokens) {
     if (tok.cls === "comment" || tok.cls === "string" || tok.cls === "number") continue;
-    for (const m of tok.text.matchAll(/[A-Za-z_]\w*/g)) names.add(m[0]);
+    for (const m of tok.text.matchAll(/[A-Za-z_]\w*/g)) counts.set(m[0], (counts.get(m[0]) || 0) + 1);
   }
+  for (const [name, count] of counts) if (name !== typing || count > 1) names.add(name);
   return [...names];
+}
+
+// ---------- Именованные аргументы ----------
+
+const KEYWORD_SET = new Set(KEYWORDS.split("|"));
+const BUILTIN_PARAMS = {
+  print: ["sep", "end", "file", "flush"],
+  sorted: ["key", "reverse"],
+  sort: ["key", "reverse"],
+  sum: ["start"],
+  max: ["key", "default"],
+  min: ["key", "default"],
+  round: ["ndigits"],
+  open: ["mode", "encoding"],
+  enumerate: ["start"],
+  int: ["base"],
+  zip: ["strict"],
+  split: ["sep", "maxsplit"],
+  rsplit: ["sep", "maxsplit"],
+  replace: ["count"],
+  product: ["repeat"],
+};
+
+/** Текст кода, где строки и комментарии заменены пробелами той же длины: позиции совпадают с исходным кодом. */
+function maskLiterals(tokens) {
+  return tokens
+    .map((tok) => (tok.cls === "string" || tok.cls === "comment" ? tok.text.replace(/[^\n]/g, " ") : tok.text))
+    .join("");
+}
+
+/** Имена параметров функций из def в коде: { имяФункции: [параметры] }. *args, **kwargs, self и cls пропускаются. */
+function collectParams(masked) {
+  const result = {};
+  for (const def of masked.matchAll(/\bdef\s+([A-Za-z_]\w*)\s*\(/g)) {
+    const segments = [""];
+    let depth = 1;
+    for (let i = def.index + def[0].length; i < masked.length && depth > 0; i++) {
+      const ch = masked[i];
+      if ("([{".includes(ch)) depth++;
+      else if (")]}".includes(ch)) depth--;
+      if (depth === 0) break;
+      if (ch === "," && depth === 1) segments.push("");
+      else segments[segments.length - 1] += ch;
+    }
+    const names = [];
+    for (const seg of segments) {
+      const m = seg.match(/^\s*(\*{0,2})([A-Za-z_]\w*)/);
+      if (m && !m[1] && m[2] !== "self" && m[2] !== "cls") names.push(m[2]);
+    }
+    result[def[1]] = names;
+  }
+  return result;
+}
+
+/** Вызов, в скобках которого стоит курсор: { name, open, argStart } или null. */
+function enclosingCall(masked, pos) {
+  const stack = [];
+  for (let i = 0; i < pos; i++) {
+    const ch = masked[i];
+    if (ch === "(") {
+      const before = masked.slice(Math.max(0, i - 80), i);
+      const callee = before.match(/([A-Za-z_]\w*)\s*$/)?.[1];
+      const declared = /\b(?:def|class)\s+[A-Za-z_]\w*\s*$/.test(before);
+      stack.push({ name: callee && !declared && !KEYWORD_SET.has(callee) ? callee : null, open: i, argStart: i + 1 });
+    } else if (ch === "[" || ch === "{") {
+      stack.push({ name: null, open: i, argStart: i + 1 });
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      stack.pop();
+    } else if (ch === "," && stack.length) {
+      stack[stack.length - 1].argStart = i + 1;
+    }
+  }
+  return stack[stack.length - 1] || null;
+}
+
+/**
+ * Имена именованных аргументов для вызова, в котором стоит курсор (pos).
+ * Пустой массив, если курсор не в начале аргумента (например после «=») или функция неизвестна.
+ * Уже указанные в этом вызове имена не повторяются.
+ */
+export function argumentNames(tokens, pos) {
+  const masked = maskLiterals(tokens);
+  const call = enclosingCall(masked, pos);
+  if (!call?.name) return [];
+  if (!/^\s*[A-Za-z_]\w*$/.test(masked.slice(call.argStart, pos))) return [];
+  const names = collectParams(masked)[call.name] || BUILTIN_PARAMS[call.name] || [];
+  const used = new Set([...masked.slice(call.open + 1, pos).matchAll(/([A-Za-z_]\w*)\s*=(?!=)/g)].map((m) => m[1]));
+  return names.filter((name) => !used.has(name));
 }
 
 function fuzzyScore(query, candidate) {
@@ -116,7 +250,6 @@ function fuzzyScore(query, candidate) {
 export function suggestSymbols(symbols, query, limit = 5) {
   if (!query) return [];
   return symbols
-    .filter((name) => name !== query)
     .map((item) => ({ item, score: fuzzyScore(query, item) }))
     .filter(({ score }) => Number.isFinite(score))
     .sort((a, b) => b.score - a.score || a.item.localeCompare(b.item))

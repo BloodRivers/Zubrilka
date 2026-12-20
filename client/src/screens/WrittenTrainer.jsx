@@ -367,7 +367,7 @@ export default function WrittenTrainer() {
             {v.from && <div style={{ color: t.text, fontSize: 14, marginBottom: 8 }}><span style={{ color: t.sub }}>From:</span> <b>{v.from}</b></div>}
             {v.subject && <div style={{ color: t.text, fontSize: 14, marginBottom: 8 }}><span style={{ color: t.sub }}>Subject:</span> <b>{v.subject}</b></div>}
             <div style={{ color: t.text, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{v.excerpt}</div>
-            {v.source?.provider === "ФИПИ" && (
+            {v.source === "ФИПИ" && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 10, padding: "2px 7px", borderRadius: 999, border: `1px solid ${t.border}`, color: t.text, fontSize: 11, fontWeight: 600 }}>
                 <img src="/images/fipi-logo.svg" alt="" style={{ width: 14, height: 14, borderRadius: "50%", objectFit: "cover" }} />
                 ФИПИ

@@ -108,6 +108,83 @@ export function GhostCards({ count = 4 }) {
   );
 }
 
+/** Карточки конспектов и тестов: та же геометрия, что у NoteCard и SavedTestCard. */
+export function GhostNoteCards({ count = 4 }) {
+  const { t } = useTheme();
+  return (
+    <div aria-busy="true" aria-label="Загрузка">
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            padding: "18px",
+            marginBottom: 12,
+            borderRadius: 20,
+            background: t.surface,
+            border: `1px solid ${t.border}`,
+          }}
+        >
+          <Bone width={`${50 + (i % 3) * 12}%`} height={20} radius={8} />
+          <Bone width={`${28 + (i % 2) * 10}%`} height={16} radius={6} style={{ marginTop: 3 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Строки учебников: та же геометрия, что у строк в Textbooks. */
+export function GhostBooks({ count = 3 }) {
+  return (
+    <div aria-busy="true" aria-label="Загрузка">
+      {Array.from({ length: count }, (_, i) => (
+        <RowShell key={i} style={{ padding: "14px 0", gap: 12 }}>
+          <Bone width={42} height={42} radius={14} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Bone width={`${50 + (i % 3) * 12}%`} height={20} radius={8} />
+            <Bone width={`${30 + (i % 2) * 10}%`} height={14} radius={6} style={{ marginTop: 3 }} />
+          </div>
+          <Bone width={34} height={34} radius={10} />
+        </RowShell>
+      ))}
+    </div>
+  );
+}
+
+/** Экран предмета целиком: переключатель вкладок и карточки конспектов. */
+export function GhostSubject({ count = 4 }) {
+  return (
+    <div aria-busy="true" aria-label="Загрузка">
+      <Bone width="100%" height={40} radius={999} style={{ marginBottom: 20 }} />
+      <GhostNoteCards count={count} />
+    </div>
+  );
+}
+
+/** Экран предмета ЕГЭ: строки Accordion, с переключателем вкладок при необходимости. */
+export function GhostAccordion({ count = 6, tabs = false }) {
+  const { t } = useTheme();
+  return (
+    <div aria-busy="true" aria-label="Загрузка">
+      {tabs && <Bone width="100%" height={40} radius={999} style={{ marginBottom: 12 }} />}
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "16px 0",
+            borderBottom: `1px solid ${t.border}`,
+          }}
+        >
+          <Bone width={`${48 + (i % 3) * 12}%`} height={18} radius={8} />
+          <Bone width={16} height={16} radius={6} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Строки библиотеки. */
 export function GhostLibrary({ count = 6 }) {
   const { t } = useTheme();

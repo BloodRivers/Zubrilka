@@ -670,7 +670,7 @@ export default function Subjects() {
               icon={<C size={20} color={iconColor} strokeWidth={2} />}
               title={s.name}
               sub={`${s.count} ${plural(s.count, ["конспект", "конспекта", "конспектов"])}`}
-              onClick={() => navigate(`/subject/${s.id}`)}
+              onClick={() => navigate(`/subject/${s.id}`, { state: { subjectName: s.name } })}
               onLongPress={() => openEdit(s)}
               iconWrap={tint ? { background: tint } : undefined}
             />

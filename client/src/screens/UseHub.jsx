@@ -29,13 +29,19 @@ export default function UseHub() {
         subject.tabs ? (
           <>
             <Segmented options={subject.tabs} value={tab} onChange={setTab} style={{ marginBottom: 12 }} />
-             {tab === "oral" ? (
+            {tab === "oral" ? (
               ORAL_TASKS.map((taskRow, i) => {
                 const Icon = ORAL_TASK_ICONS[taskRow.task] || Brain;
                 const key = `oral-${taskRow.task}`;
                 return (
-                  <Accordion key={key} title={`Задание ${taskRow.task}: ${taskRow.title}`} open={openGroup === key} onToggle={() => setOpenGroup(openGroup === key ? null : key)}>
-                    <ListRow idx={i} borderless icon={<Icon size={20} color={t.text} strokeWidth={2} />} title={taskRow.title} sub={taskRow.sub} onClick={() => navigate(`/ege/english/oral/${taskRow.task}`, { state: { from: "/ege/english" } })} />
+                  <Accordion
+                    key={key}
+                    idx={i}
+                    title={`Задание ${taskRow.task}: ${taskRow.title}`}
+                    open={openGroup === key}
+                    onToggle={() => setOpenGroup(openGroup === key ? null : key)}
+                  >
+                    <ListRow idx={i} animate={false} borderless icon={<Icon size={20} color={t.text} strokeWidth={2} />} title={taskRow.title} sub={taskRow.sub} onClick={() => navigate(`/ege/english/oral/${taskRow.task}`, { state: { from: "/ege/english" } })} />
                   </Accordion>
                 );
               })
@@ -44,8 +50,14 @@ export default function UseHub() {
                 const Icon = WRITTEN_TASK_ICONS[taskRow.task] || Brain;
                 const key = `written-${taskRow.task}`;
                 return (
-                  <Accordion key={key} title={`Задание ${taskRow.task}: ${taskRow.title}`} open={openGroup === key} onToggle={() => setOpenGroup(openGroup === key ? null : key)}>
-                    <ListRow idx={i} borderless icon={<Icon size={20} color={t.text} strokeWidth={2} />} title={taskRow.title} sub={taskRow.sub} onClick={() => navigate(`/ege/english/written/${taskRow.task}`, { state: { from: "/ege/english" } })} />
+                  <Accordion
+                    key={key}
+                    idx={i}
+                    title={`Задание ${taskRow.task}: ${taskRow.title}`}
+                    open={openGroup === key}
+                    onToggle={() => setOpenGroup(openGroup === key ? null : key)}
+                  >
+                    <ListRow idx={i} animate={false} borderless icon={<Icon size={20} color={t.text} strokeWidth={2} />} title={taskRow.title} sub={taskRow.sub} onClick={() => navigate(`/ege/english/written/${taskRow.task}`, { state: { from: "/ege/english" } })} />
                   </Accordion>
                 );
               })
@@ -55,6 +67,7 @@ export default function UseHub() {
           groups.map((group, groupIndex) => (
             <Accordion
               key={group.task}
+              idx={groupIndex}
               title={`Задание ${group.task}: ${group.title}`}
               open={openGroup === groupIndex}
               onToggle={() => setOpenGroup(openGroup === groupIndex ? null : groupIndex)}
@@ -63,6 +76,7 @@ export default function UseHub() {
                 <ListRow
                   key={x.id}
                   idx={i}
+                  animate={false}
                   borderless={i === group.items.length - 1}
                   icon={<Brain size={20} color={t.text} strokeWidth={2} />}
                   title={x.title}

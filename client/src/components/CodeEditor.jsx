@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Braces, Check, Copy, Lightbulb, ListOrdered, Play, WrapText } from "lucide-react";
+import { Box, Check, Copy, Cuboid, Highlighter, KeyRound, Lightbulb, Ligature, ListOrdered, Package, Parentheses, Play, SlidersHorizontal, Type, WrapText } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import {
+  argumentNames,
   collectSymbols,
+  colorBrackets,
   editBackspace,
   editEnter,
   editInsertChar,
@@ -23,11 +25,20 @@ const KEYS = {
   syntax: "zubrilka:syntax-highlight",
   suggestions: "zubrilka:code-suggestions",
   lineNumbers: "zubrilka:code-line-numbers",
+  brackets: "zubrilka:code-color-brackets",
 };
 const COLORS = {
-  dark: { keyword: "#C792EA", string: "#8BC98F", number: "#F0B37E", comment: "#6F6F6F", func: "#82AAFF", builtin: "#FFCB6B", op: "#89DDFF", special: "#F07178" },
-  light: { keyword: "#8B3FA8", string: "#2E7D32", number: "#B35C00", comment: "#8A8A8A", func: "#1565C0", builtin: "#8C5A00", op: "#00695C", special: "#C2185B" },
+  dark: { keyword: "#C792EA", string: "#8BC98F", number: "#F0B37E", comment: "#6F6F6F", func: "#82AAFF", builtin: "#FFCB6B", op: "#89DDFF", special: "#F07178", bracket0: "#FFD700", bracket1: "#DA70D6", bracket2: "#4FC1FF", bracketErr: "#FF5370" },
+  light: { keyword: "#8B3FA8", string: "#2E7D32", number: "#B35C00", comment: "#8A8A8A", func: "#1565C0", builtin: "#8C5A00", op: "#00695C", special: "#C2185B", bracket0: "#B8860B", bracket1: "#A020A0", bracket2: "#0B6BCB", bracketErr: "#C62828" },
 };
+const BRACKET_CLASSES = new Set(["bracket0", "bracket1", "bracket2", "bracketErr"]);
+
+/** Токены для показа: подсветка синтаксиса и цветные скобки включаются независимо. */
+function displayTokens(tokens, syntax, brackets) {
+  const base = brackets ? colorBrackets(tokens) : tokens;
+  if (syntax) return base;
+  return base.map((tok) => (tok.cls && !BRACKET_CLASSES.has(tok.cls) ? { text: tok.text, cls: null } : tok));
+}
 const MIRROR_PROPS = [
   "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantLigatures", "letterSpacing", "lineHeight", "tabSize",
   "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "boxSizing", "whiteSpace", "overflowWrap", "wordBreak",
@@ -36,24 +47,25 @@ const INITIAL_METRICS = { markerLeft: 14, markerTop: 12, caretLeft: 14, caretTop
 const LINE_STYLE = { minHeight: "1.55em", position: "relative" };
 const GUTTER_STYLE = { position: "absolute", left: -34, top: 0, width: 24, textAlign: "right", opacity: 0.55, userSelect: "none" };
 const ROW_HEIGHT = 29;
+const KEYWORDS = new Set("and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield match case".split(" "));
+const TYPES = new Set("bool dict float int list set str tuple bytes bytearray complex frozenset object type".split(" "));
+const BUILTINS = new Set("print range len enumerate zip sum min max sorted reversed abs round pow divmod all any map filter input open isinstance chr ord bin hex oct eval format iter next super id product permutations".split(" "));
+const METHODS = new Set("append extend split strip join replace startswith endswith keys values items lower upper count index sort".split(" "));
+const MODULES = new Set("itertools math".split(" "));
 
-/** Иконка-тоггл лигатур: «fi» с включёнными лигатурами шрифта. */
-function LigaturesIcon({ size = 16 }) {
-  return (
-    <span
-      aria-hidden
-      style={{
-        fontFamily: MONO,
-        fontSize: Math.max(11, size - 3),
-        fontWeight: 700,
-        lineHeight: 1,
-        fontVariantLigatures: "common-ligatures",
-        letterSpacing: "-0.04em",
-      }}
-    >
-      fi
-    </span>
-  );
+function suggestionKind(name, value, tokens, query) {
+  if (name.endsWith("=")) return { Icon: SlidersHorizontal, label: "Аргумент", color: "special" };
+  if (KEYWORDS.has(name)) return { Icon: KeyRound, label: "Ключевое слово", color: "keyword" };
+  if (TYPES.has(name) || new RegExp(`\\bclass\\s+${name}\\b`).test(value)) return { Icon: Type, label: "Тип", color: "builtin" };
+  if (MODULES.has(name)) return { Icon: Package, label: "Модуль", color: "builtin" };
+  const memberContext = new RegExp(`\\.\\s*${query}$`).test(value);
+  if (memberContext) return { Icon: Box, label: "Метод", color: "keyword" };
+  const declaredVariable = new RegExp(`(?:^|\\n)\\s*${name}\\s*(?::[^=\\n]+)?(?:=|\\+=|-=|\\*=|/=|//=|%=|\\*\\*=)`).test(value)
+    || new RegExp(`\\bfor\\s+${name}\\s+in\\b`).test(value);
+  if (declaredVariable) return { Icon: Cuboid, label: "Переменная", color: "func" };
+  if (METHODS.has(name) || new RegExp(`\\.\\s*${name}\\b`).test(value)) return { Icon: Box, label: "Метод", color: "keyword" };
+  if (BUILTINS.has(name) || tokens.some((token) => token.text === name && token.cls === "func")) return { Icon: Box, label: "Функция", color: "keyword" };
+  return { Icon: Cuboid, label: "Переменная", color: "func" };
 }
 
 function readFlag(key, fallback) {
@@ -126,9 +138,10 @@ export function CodeBlock({ code, style }) {
   const { t, theme, codeLigatures, setCodeLigatures } = useTheme();
   const [wrap, toggleWrap] = useStoredFlag(KEYS.wrap, false);
   const [syntax, toggleSyntax] = useStoredFlag(KEYS.syntax, true);
+  const [brackets, toggleBrackets] = useStoredFlag(KEYS.brackets, true);
   const [copied, setCopied] = useState(false);
   const colors = COLORS[theme] || COLORS.dark;
-  const nodes = useMemo(() => renderTokens(tokenize(code), colors), [code, colors]);
+  const nodes = useMemo(() => renderTokens(displayTokens(tokenize(code), syntax, brackets), colors), [code, syntax, brackets, colors]);
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -149,8 +162,9 @@ export function CodeBlock({ code, style }) {
     <div style={{ margin: "12px 0 4px" }}>
       <div style={{ height: 38, display: "flex", alignItems: "center", gap: 2, padding: "4px 8px", border: `1px solid ${t.border}`, borderBottom: "none", borderRadius: "14px 14px 0 0", background: t.bg }}>
         <ToolButton t={t} active={wrap} title="Перенос строк" onClick={toggleWrap} icon={WrapText} />
-        <ToolButton t={t} active={syntax} title="Подсветка синтаксиса" onClick={toggleSyntax} icon={Braces} />
-        <ToolButton t={t} active={codeLigatures} title="Лигатуры" onClick={() => setCodeLigatures(!codeLigatures)} icon={LigaturesIcon} />
+        <ToolButton t={t} active={syntax} title="Подсветка синтаксиса" onClick={toggleSyntax} icon={Highlighter} />
+        <ToolButton t={t} active={brackets} title="Цветные скобки" onClick={toggleBrackets} icon={Parentheses} />
+        <ToolButton t={t} active={codeLigatures} title="Лигатуры" onClick={() => setCodeLigatures(!codeLigatures)} icon={Ligature} />
         <span style={{ marginLeft: "auto", display: "flex" }}>
           <ToolButton t={t} active={copied} title={copied ? "Скопировано" : "Копировать код"} onClick={copy} icon={copied ? Check : Copy} />
         </span>
@@ -193,10 +207,12 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   const busyRef = useRef(false);
   const [wrap, toggleWrap] = useStoredFlag(KEYS.wrap, false);
   const [syntax, toggleSyntax] = useStoredFlag(KEYS.syntax, true);
+  const [brackets, toggleBrackets] = useStoredFlag(KEYS.brackets, true);
   const [suggestionsOn, toggleSuggestions] = useStoredFlag(KEYS.suggestions, true);
   const [lineNumbers, toggleLineNumbers] = useStoredFlag(KEYS.lineNumbers, false);
   const [outputHeight, setOutputHeight] = useState(84);
   const [query, setQuery] = useState("");
+  const [argNames, setArgNames] = useState([]);
   const [active, setActive] = useState(0);
   const [navigated, setNavigated] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -204,16 +220,19 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   const colors = COLORS[theme] || COLORS.dark;
 
   const tokens = useMemo(() => tokenize(value), [value]);
-  const symbols = useMemo(() => collectSymbols(tokens), [tokens]);
-  const suggestions = useMemo(
-    () => (suggestionsOn && query ? suggestSymbols(symbols, query) : []),
-    [symbols, query, suggestionsOn]
-  );
+  const symbols = useMemo(() => collectSymbols(tokens, query), [tokens, query]);
+  // Именованные аргументы текущего вызова стоят первыми и вставляются вместе с «=».
+  const suggestions = useMemo(() => {
+    if (!suggestionsOn || !query) return [];
+    const named = suggestSymbols(argNames, query).map((name) => `${name}=`);
+    const rest = suggestSymbols(symbols, query).filter((name) => !argNames.includes(name));
+    return [...named, ...rest].slice(0, 5);
+  }, [symbols, argNames, query, suggestionsOn]);
   const showPopup = focused && suggestions.length > 0;
   const activeIndex = Math.min(active, Math.max(0, suggestions.length - 1));
 
   const body = useMemo(() => {
-    const shown = syntax ? tokens : [{ text: value, cls: null }];
+    const shown = displayTokens(tokens, syntax, brackets);
     if (!lineNumbers) return renderTokens(shown, colors);
     return tokenLines(shown).map((line, i) => (
       <div key={i} style={LINE_STYLE}>
@@ -221,7 +240,7 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
         {line.length ? renderTokens(line, colors) : "\u200b"}
       </div>
     ));
-  }, [syntax, lineNumbers, tokens, value, colors, t.sub]);
+  }, [syntax, brackets, lineNumbers, tokens, colors, t.sub]);
 
   // Позиция курсора считается по зеркальному блоку с теми же шрифтом, отступами и переносами.
   const measure = useCallback(() => {
@@ -334,13 +353,17 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     onChange(el.value);
     const pos = el.selectionStart;
     const word = wordBefore(el.value, pos);
-    setQuery(word && !isInLiteral(tokenize(el.value), pos) ? word : "");
+    const fresh = tokenize(el.value);
+    const typing = word && !isInLiteral(fresh, pos);
+    setQuery(typing ? word : "");
+    setArgNames(typing ? argumentNames(fresh, pos) : []);
     setActive(0);
     setNavigated(false);
   };
 
   const closePopup = () => {
     setQuery("");
+    setArgNames([]);
     setActive(0);
     setNavigated(false);
   };
@@ -389,7 +412,8 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     }
     if (e.key === "Tab" && !mod && !e.altKey) {
       e.preventDefault();
-      if (showPopup && !e.shiftKey) {
+      // Слово уже написано полностью: Tab ставит отступ, а не подтверждает подсказку.
+      if (showPopup && !e.shiftKey && suggestions[activeIndex] !== query) {
         pickSuggestion(suggestions[activeIndex]);
         return;
       }
@@ -449,8 +473,9 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
       <div style={{ flex: "0 0 auto", height: 42, display: "flex", alignItems: "center", gap: 2, padding: "6px 8px", borderBottom: `1px solid ${t.border}`, background: t.bg }}>
         {title && <span style={{ margin: "0 6px", color: t.text, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{title}</span>}
         <ToolButton t={t} active={wrap} title="Перенос строк" onClick={toggleWrap} icon={WrapText} />
-        <ToolButton t={t} active={syntax} title="Подсветка синтаксиса" onClick={toggleSyntax} icon={Braces} />
-        <ToolButton t={t} active={codeLigatures} title="Лигатуры" onClick={() => setCodeLigatures(!codeLigatures)} icon={LigaturesIcon} />
+        <ToolButton t={t} active={syntax} title="Подсветка синтаксиса" onClick={toggleSyntax} icon={Highlighter} />
+        <ToolButton t={t} active={brackets} title="Цветные скобки" onClick={toggleBrackets} icon={Parentheses} />
+        <ToolButton t={t} active={codeLigatures} title="Лигатуры" onClick={() => setCodeLigatures(!codeLigatures)} icon={Ligature} />
         <ToolButton t={t} active={suggestionsOn} title="Подсказки" onClick={toggleSuggestions} icon={Lightbulb} />
         <ToolButton t={t} active={lineNumbers} title="Нумерация строк" onClick={toggleLineNumbers} icon={ListOrdered} />
         <button
@@ -506,7 +531,9 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
               role="listbox"
               style={{ position: "absolute", zIndex: 4, top: popupTop, left: popupLeft, minWidth: 150, padding: 4, borderRadius: 10, border: `1px solid ${t.border}`, background: t.surface, boxShadow: theme === "dark" ? "0 8px 22px rgba(0,0,0,.4)" : "0 8px 22px rgba(0,0,0,.15)" }}
             >
-              {suggestions.map((item, i) => (
+              {suggestions.map((item, i) => {
+                const { Icon, label, color } = suggestionKind(item, value, tokens, query);
+                return (
                 <button
                   key={item}
                   type="button"
@@ -514,11 +541,14 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
                   aria-selected={i === activeIndex}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pickSuggestion(item)}
-                  style={{ display: "block", width: "100%", border: "none", borderRadius: 6, background: i === activeIndex ? t.border : "transparent", color: t.text, cursor: "pointer", textAlign: "left", padding: "6px 8px", fontFamily: MONO, fontSize: 12 }}
+                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", border: "none", borderRadius: 6, background: i === activeIndex ? t.border : "transparent", color: t.text, cursor: "pointer", textAlign: "left", padding: "6px 8px", fontFamily: MONO, fontSize: 12 }}
+                  title={label}
                 >
+                  <Icon size={13} aria-hidden="true" style={{ flex: "0 0 auto", color: colors[color] }} />
                   {item}
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { Download, Upload, Camera, Pencil, ChevronRight, Trophy } from "lucide-react";
+import { Download, Upload, Camera, Pencil, Check, RotateCw, ChevronRight, Trophy } from "lucide-react";
 import { auth } from "../firebase";
 import { useTheme } from "../theme/ThemeContext";
 import { useAlert } from "../components/Alert";
@@ -75,6 +75,20 @@ function StatsCard({ t, label, value, hint }) {
   );
 }
 
+function Spinner({ color }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-6.2-8.55">
+        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" />
+      </path>
+    </svg>
+  );
+}
+
+const NAME_MAX = 30;
+const NAME_DEBOUNCE_MS = 1200;
+const NAME_STATUS_HIDE_MS = 2500;
+
 export default function Account() {
   const { t } = useTheme();
   const { alert } = useAlert();
@@ -91,6 +105,28 @@ export default function Account() {
   const showGhost = useGhostHold(!ready);
   const fileRef = useRef(null);
   const importRef = useRef(null);
+  // idle | dirty | saving | saved | error | empty
+  const [nameStatus, setNameStatus] = useState("idle");
+  const nameRef = useRef(name);
+  const savedNameRef = useRef(cached?.profile?.name || "");
+  const touchedRef = useRef(false);
+  const saveSeq = useRef(0);
+  const nameTimer = useRef(null);
+  const statusTimer = useRef(null);
+  const mounted = useRef(true);
+  const commitRef = useRef(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(statusTimer.current);
+      const v = nameRef.current.trim();
+      // Не теряем правку, если человек ушёл с экрана до сохранения.
+      if (touchedRef.current && v && v !== savedNameRef.current) commitRef.current?.();
+      clearTimeout(nameTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -99,11 +135,20 @@ export default function Account() {
         const me = await getUserProfile().catch(() => null);
         if (!active) return;
         if (me) {
+          savedNameRef.current = me.name || "";
           setProfile(me);
-          setName(me.name || auth.currentUser?.displayName || "");
+          if (!touchedRef.current) {
+            const loaded = me.name || auth.currentUser?.displayName || "";
+            setName(loaded);
+            nameRef.current = loaded;
+          }
         } else if (!getCachedScreen(cacheKey)) {
           setProfile({});
-          setName(auth.currentUser?.displayName || "");
+          if (!touchedRef.current) {
+            const fallback = auth.currentUser?.displayName || "";
+            setName(fallback);
+            nameRef.current = fallback;
+          }
         }
         const [st, results] = await Promise.all([
           countPublishedContent().catch(() => null),
@@ -126,20 +171,74 @@ export default function Account() {
     setCachedScreen(cacheKey, { profile, stats, weekly });
   }, [ready, profile, stats, weekly, cacheKey]);
 
-  useEffect(() => {
-    const id = setTimeout(async () => {
-      const v = name.trim();
-      if (!v || v === profile?.name) return;
-      try {
-        await updateUserProfile({ name: v });
-        await syncLeaderboardEntry().catch(() => {});
-        setProfile((p) => ({ ...p, name: v }));
-      } catch (err) {
-        alert("Не удалось сохранить имя: " + (err?.message ?? ""));
+  const flashNameStatus = (status) => {
+    clearTimeout(statusTimer.current);
+    setNameStatus(status);
+    statusTimer.current = setTimeout(() => setNameStatus("idle"), NAME_STATUS_HIDE_MS);
+  };
+
+  const commitName = async () => {
+    clearTimeout(nameTimer.current);
+    nameTimer.current = null;
+    if (!touchedRef.current) return;
+    const v = nameRef.current.trim().slice(0, NAME_MAX);
+
+    if (!v) {
+      const back = savedNameRef.current || auth.currentUser?.displayName || "";
+      touchedRef.current = false;
+      if (!mounted.current) return;
+      setName(back);
+      nameRef.current = back;
+      flashNameStatus("empty");
+      return;
+    }
+
+    if (v === savedNameRef.current) {
+      touchedRef.current = false;
+      if (!mounted.current) return;
+      setName(v);
+      nameRef.current = v;
+      setNameStatus((s) => (s === "saved" ? s : "idle"));
+      return;
+    }
+
+    const seq = ++saveSeq.current;
+    if (mounted.current) setNameStatus("saving");
+    try {
+      await updateUserProfile({ name: v });
+      savedNameRef.current = v;
+      syncLeaderboardEntry().catch(() => {});
+      if (!mounted.current) return;
+      setProfile((p) => ({ ...p, name: v }));
+      if (seq !== saveSeq.current) return;
+      if (nameRef.current.trim() === v) {
+        touchedRef.current = false;
+        setName(v);
+        nameRef.current = v;
+        flashNameStatus("saved");
+      } else {
+        setNameStatus("dirty");
       }
-    }, 3000);
-    return () => clearTimeout(id);
-  }, [name]);
+    } catch (err) {
+      if (!mounted.current) {
+        alert("Не удалось сохранить имя: " + (err?.message ?? ""));
+        return;
+      }
+      if (seq === saveSeq.current) setNameStatus("error");
+    }
+  };
+  commitRef.current = commitName;
+
+  const onNameChange = (e) => {
+    const v = e.target.value;
+    setName(v);
+    nameRef.current = v;
+    touchedRef.current = true;
+    clearTimeout(statusTimer.current);
+    setNameStatus("dirty");
+    clearTimeout(nameTimer.current);
+    nameTimer.current = setTimeout(() => commitRef.current?.(), NAME_DEBOUNCE_MS);
+  };
 
   const pickPhoto = () => fileRef.current?.click();
 
@@ -246,9 +345,20 @@ export default function Account() {
 
   const displayName = name || auth.currentUser?.displayName || (auth.currentUser?.email || "").split("@")[0];
 
+  const nameIsBad = nameStatus === "error" || nameStatus === "empty";
+  const nameBorder = nameIsBad ? t.danger : nameStatus === "saved" ? t.success : t.border;
+  const nameStatusText =
+    {
+      dirty: "Изменения не сохранены",
+      saving: "Сохраняю…",
+      saved: "Имя сохранено",
+      error: "Не удалось сохранить.",
+      empty: "Имя не может быть пустым",
+    }[nameStatus] || "";
+
   return (
     <div>
-      <div style={sectionTitle(t, true)}>Данные</div>
+      <div style={sectionTitle(t, true)}>Профиль</div>
       <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 2px 12px" }}>
         <button
           type="button"
@@ -289,35 +399,75 @@ export default function Account() {
           </span>
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ color: t.text, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {displayName}
+          <div
+            style={{
+              ...row(t),
+              minHeight: 40,
+              padding: "0 10px",
+              gap: 8,
+              borderColor: nameBorder,
+              transition: "border-color 200ms",
+            }}
+          >
+            <input
+              value={name}
+              onChange={onNameChange}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              maxLength={NAME_MAX}
+              enterKeyHint="done"
+              autoComplete="nickname"
+              placeholder="Как тебя зовут"
+              aria-label="Имя"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: "none",
+                outline: "none",
+                background: "transparent",
+                color: t.text,
+                fontSize: 17,
+                fontWeight: 700,
+                fontFamily: "inherit",
+              }}
+            />
+            <span style={{ width: 18, height: 18, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              {nameStatus === "saving" ? (
+                <Spinner color={t.sub} />
+              ) : nameStatus === "saved" ? (
+                <Check size={16} color={t.success} />
+              ) : nameStatus === "error" ? (
+                <button
+                  type="button"
+                  className="press"
+                  aria-label="Повторить сохранение имени"
+                  title="Не удалось сохранить. Нажми, чтобы повторить"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={commitName}
+                  style={{ border: "none", background: "none", padding: 0, display: "flex", cursor: "pointer" }}
+                >
+                  <RotateCw size={15} color={t.danger} />
+                </button>
+              ) : (
+                <Pencil size={14} color={t.sub} />
+              )}
+            </span>
           </div>
+          <span
+            role="status"
+            aria-live="polite"
+            style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}
+          >
+            {nameStatusText}
+          </span>
           <div style={{ color: t.sub, fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {auth.currentUser?.email || ""}
           </div>
         </div>
       </div>
       <input ref={fileRef} type="file" accept="image/*" onChange={onPhotoFile} style={{ display: "none" }} />
-      <div style={{ ...row(t), gap: 10 }}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Как тебя зовут"
-          aria-label="Имя"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: t.text,
-            fontSize: 15,
-            fontFamily: "inherit",
-          }}
-        />
-        <Pencil size={15} color={t.sub} style={{ flexShrink: 0 }} />
-      </div>
-
       <div style={sectionTitle(t)}>Статистика</div>
       <div style={{ display: "flex", gap: 10 }}>
         <StatsCard t={t} label="конспектов" value={stats?.notes ?? 0} hint="опубликовано" />

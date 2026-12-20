@@ -10,6 +10,7 @@ import Button from "../components/Button";
 import Segmented from "../components/Segmented";
 import ListRow from "../components/ListRow";
 import Stat from "../components/Stat";
+import TabFade from "../components/TabFade";
 import { sfx } from "../sfx";
 import { setQuizActive } from "../nav";
 
@@ -335,6 +336,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
+        <TabFade key="theory">
         {theory ? (
           theory
         ) : (
@@ -361,6 +363,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
             ))}
           </div>
         )}
+        </TabFade>
       </div>
     );
   }
@@ -371,6 +374,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
+        <TabFade key="train">
         <div style={{ color: t.sub, fontSize: 13, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", margin: "18px 0 4px" }}>
           Выбери уровень
         </div>
@@ -384,6 +388,7 @@ export default function RanksTrainer({ level, categories, ambiguous = {}, catego
             onClick={() => navigate(trainerPath(slug, item.id), { state: { from: `/ege/russian` } })}
           />
         ))}
+        </TabFade>
       </div>
     );
   }

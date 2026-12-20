@@ -1,4 +1,4 @@
-export const INF_TASK2_THEORY = [
+export const THEORY = [
   {
     title: "Что нужно сделать",
     md:

@@ -15,8 +15,22 @@ import InformaticsTask2Trainer from "./InformaticsTask2Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
 import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
 import { TRAINER_LIST } from "../data/ege/trainers";
+import { EASE } from "../theme/theme";
 
-export default function Trainer({ slug: slugProp }) {
+// Тренажёры могут отдать null на первом кадре, пока собирается очередь. Обёртка даёт плавное появление.
+function FadeIn({ children }) {
+  return <div style={{ animation: `fadeUp 420ms ${EASE} backwards` }}>{children}</div>;
+}
+
+export default function Trainer(props) {
+  return (
+    <FadeIn>
+      <TrainerView {...props} />
+    </FadeIn>
+  );
+}
+
+function TrainerView({ slug: slugProp }) {
   const params = useParams();
   let slug = slugProp || params.slug;
   const { level, subject, task } = params;

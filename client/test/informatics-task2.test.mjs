@@ -1,7 +1,7 @@
 // Задание 2 ЕГЭ по информатике: проверка банка перебором.
 // node client/test/informatics-task2.test.mjs
 import assert from "node:assert/strict";
-import { INF_TASK2 } from "../src/data/ege/informatics/task-2/index.js";
+import { BANK } from "../src/data/ege/informatics/task-2/index.js";
 
 const AND = "\u2227", OR = "\u2228", NOT = "\u00AC", IMP = "\u2192", EQV = "\u2261", XOR = "\u2295";
 const OPS = [AND, OR, NOT, IMP, EQV, XOR];
@@ -110,10 +110,10 @@ function solve(item) {
   return found;
 }
 
-assert.equal(INF_TASK2.length, 78, "в банке должно быть 78 заданий");
-assert.equal(new Set(INF_TASK2.map((x) => x.id)).size, 78, "повторяются id");
+assert.equal(BANK.length, 78, "в банке должно быть 78 заданий");
+assert.equal(new Set(BANK.map((x) => x.id)).size, 78, "повторяются id");
 
-for (const item of INF_TASK2) {
+for (const item of BANK) {
   assert.match(item.answer, /^[a-z]{3,5}$/, `плохой ответ ${item.answer} (id ${item.id})`);
   assert.equal(item.answer.length, item.cols, `длина ответа не равна числу столбцов (id ${item.id})`);
   assert.equal([...item.answer].sort().join(""), [...new Set(item.answer)].sort().join(""), `буква повторяется в ответе (id ${item.id})`);
@@ -132,4 +132,4 @@ for (const item of INF_TASK2) {
   assert.deepEqual(solutions, [item.answer], `решение не единственное или неверное (id ${item.id}): ${solutions.join(", ") || "нет"}`);
 }
 
-console.log(`ok: ${INF_TASK2.length} заданий, у всех ответ подтверждён перебором`);
+console.log(`ok: ${BANK.length} заданий, у всех ответ подтверждён перебором`);

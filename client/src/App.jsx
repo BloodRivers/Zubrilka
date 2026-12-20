@@ -27,7 +27,8 @@ import Snow from "./components/Snow";
 import FeedbackPrompt from "./components/FeedbackPrompt";
 import { showSnowOn } from "./snow";
 import { DAILY_QUOTE } from "./data/quotes";
-import { GhostList, GhostNote, GhostQuiz } from "./components/Ghost";
+import { GhostAccordion, GhostList, GhostNote, GhostQuiz, GhostSubject } from "./components/Ghost";
+import { USE_SUBJECTS } from "./data/ege/catalog";
 import {
   Account, Changelog, Leaderboard, Legal, Library, Login, NewNote, NoteDetail, NotFound,
   OralBank, OralTask, Quiz, Results, Settings, SubjectHub, Subjects, TextbookReader,
@@ -40,6 +41,12 @@ function routeFallback(pathname) {
   if (pathname === "/login") return null;
   if (/\/quiz(\/|$)/.test(pathname) || /^\/(trainer\/|ege\/[^/]+\/task-\d+)/.test(pathname)) return <GhostQuiz />;
   if (/^\/note\/[^/]+$/.test(pathname)) return <GhostNote />;
+  if (/^\/subject\/[^/]+$/.test(pathname)) return <GhostSubject />;
+  const egeHub = pathname.match(/^\/ege\/([^/]+)$/);
+  if (egeHub) {
+    const subject = USE_SUBJECTS.find((s) => s.id === egeHub[1]);
+    return <GhostAccordion count={subject?.tabs ? 5 : 6} tabs={Boolean(subject?.tabs)} />;
+  }
   return <div style={{ paddingTop: 16 }}><GhostList count={4} /></div>;
 }
 
@@ -456,7 +463,11 @@ function Shell() {
         >
           {location.pathname !== "/login" && (
             <TopBar
-              title={screenTitle || titleFor(location.pathname)}
+              title={
+                screenTitle
+                || (/^\/subject\/[^/]+$/.test(location.pathname) && location.state?.subjectName)
+                || titleFor(location.pathname)
+              }
               right={location.pathname === "/" ? DAILY_QUOTE : undefined}
               onBack={
                 /\/subject\/|\/note\/|\/textbook\/|\/test\/|\/results|\/user\/|\/trainer\/|\/ege\/|\/leaderboard|\/(terms|privacy|cookies|changelog)/.test(location.pathname)

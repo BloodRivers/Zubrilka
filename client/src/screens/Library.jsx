@@ -224,7 +224,7 @@ export default function Library() {
             outline: "none",
           }}
         />
-        {subjectOptions.length > 0 && (
+        {tab !== "use" && subjectOptions.length > 0 && (
           <button
             type="button"
             className="press"
@@ -255,7 +255,10 @@ export default function Library() {
           { v: "use", label: "ЕГЭ" },
         ]}
         value={tab}
-        onChange={setTab}
+        onChange={(v) => {
+          setTab(v);
+          setFilterOpen(false);
+        }}
         style={{ marginBottom: 10 }}
       />
 

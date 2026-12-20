@@ -33,6 +33,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { EASE, DURATION } from "../theme/theme";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
+import TabFade from "../components/TabFade";
 import Slider from "../components/Slider";
 import TheoryCard from "../components/TheoryCard";
 import MathText from "../components/MathText";
@@ -1588,11 +1589,13 @@ export default function MathSolutionTrainer({ task }) {
     return (
       <div style={{ paddingTop: 4 }}>
         {renderTop()}
+        <TabFade key="theory">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
           {task.theory.map((group) => (
             <TheoryCard key={group.title} group={group} />
           ))}
         </div>
+        </TabFade>
       </div>
     );
   }
@@ -1612,6 +1615,7 @@ export default function MathSolutionTrainer({ task }) {
   return (
     <div style={{ paddingTop: 4 }}>
       {renderTop()}
+      <TabFade key="train">
 
       {item ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%", marginTop: 12, color: t.text }}>
@@ -1706,6 +1710,7 @@ export default function MathSolutionTrainer({ task }) {
       <div style={{ marginTop: 18, color: t.sub, fontSize: 12, textAlign: "center" }}>
         ИИ-проверок осталось сегодня: {quota}
       </div>
+      </TabFade>
 
       {boardOverlay}
 

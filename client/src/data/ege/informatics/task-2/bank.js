@@ -1,4 +1,4 @@
-export const INF_TASK2 = [
+export const BANK = [
   { id: 14688, formulas: ["(x ∨ y) → (z ≡ x)"], cols: 3, rows: [["","0","0","0"],["","0","","0"]], answer: "xzy" },
   { id: 15097, formulas: ["(x ≡ z) ∨ (x → (y ∧ z))"], cols: 3, rows: [["0","0","","0"],["1","","","0"]], answer: "yzx" },
   { id: 15618, formulas: ["(x ∧ ¬y) ∨ (y ≡ z) ∨ ¬w"], cols: 4, rows: [["","0","",""],["1","0","","0"],["1","","0","0"]], answer: "wzyx", note: "В таблице — все наборы, при которых F = 0" },

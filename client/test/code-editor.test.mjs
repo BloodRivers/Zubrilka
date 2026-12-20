@@ -1,7 +1,9 @@
 // Логика редактора кода: node client/test/code-editor.test.mjs
 import assert from "node:assert/strict";
 import {
+  argumentNames,
   collectSymbols,
+  colorBrackets,
   editBackspace,
   editEnter,
   editInsertChar,
@@ -178,5 +180,43 @@ assert.equal(comment("[    a\n    b]"), "[    # a\n    # b]");
 assert.equal(comment("[# a\n# b]"), "[a\nb]");
 assert.equal(comment("[a\n\nb]"), "[# a\n\n# b]");
 assert.equal(comment("|"), null);
+
+// ---- Цветные скобки ----
+const brackets = (code) =>
+  colorBrackets(tokenize(code))
+    .filter((tok) => tok.cls?.startsWith("bracket"))
+    .map((tok) => `${tok.text}${tok.cls.replace("bracket", "")}`)
+    .join(" ");
+const code0 = "print(a[0], {1: (2)})";
+assert.equal(colorBrackets(tokenize(code0)).map((tok) => tok.text).join(""), code0);
+assert.equal(brackets("f(a[0])"), "(0 [1 ]1 )0");
+assert.equal(brackets("((((x))))"), "(0 (1 (2 (0 )0 )2 )1 )0");
+assert.equal(brackets("x = []\ny = ()"), "[0 ]0 (0 )0");
+assert.equal(brackets('print("(") # )'), "(0 )0");
+assert.equal(brackets("f(x]"), "(Err ]Err");
+assert.equal(brackets("f(x"), "(Err");
+assert.equal(brackets("x)"), ")Err");
+
+// ---- Подсказки: полностью написанное слово остаётся в списке ----
+assert.equal(suggestSymbols(["print", "pass"], "print")[0], "print");
+assert.ok(!collectSymbols(tokenize("pri"), "pri").includes("pri"));
+assert.ok(collectSymbols(tokenize("print"), "print").includes("print"));
+assert.ok(collectSymbols(tokenize("total = 0\ntotal"), "total").includes("total"));
+assert.ok(collectSymbols(tokenize("total = 0\ntot"), "tot").includes("total"));
+
+// ---- Именованные аргументы ----
+const named = (code) => argumentNames(tokenize(code), code.length);
+assert.deepEqual(named("print(se"), ["sep", "end", "file", "flush"]);
+assert.deepEqual(named("print(1, e"), ["sep", "end", "file", "flush"]);
+assert.deepEqual(named("print(sep='', e"), ["end", "file", "flush"]);
+assert.deepEqual(named('print("(", se'), ["sep", "end", "file", "flush"]);
+assert.deepEqual(named("print('(' + se"), []);
+assert.deepEqual(named("def f(a, b=1, *args, **kw):\n    pass\nf(1, b"), ["a", "b"]);
+assert.deepEqual(named("class A:\n    def m(self, x, y):\n        pass\nA().m(x"), ["x", "y"]);
+assert.deepEqual(named("print(end=se"), []);
+assert.deepEqual(named("print(1, "), []);
+assert.deepEqual(named("x = [se"), []);
+assert.deepEqual(named("def f(se"), []);
+assert.deepEqual(named("unknown(a"), []);
 
 console.log("ok: code editor core");
