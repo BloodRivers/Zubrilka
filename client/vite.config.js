@@ -29,6 +29,25 @@ function firebaseSwConfigPlugin() {
   };
 }
 
+// Каждая сборка получает новый id кэша: sw.js меняется побайтово, браузер видит обновление,
+// старые кэши удаляются в activate. Раньше версию нужно было поднимать вручную.
+function swBuildIdPlugin() {
+  let outDir = "";
+  return {
+    name: "sw-build-id",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const file = path.join(outDir, "sw.js");
+      if (!fs.existsSync(file)) return;
+      const buildId = Date.now().toString(36);
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__BUILD_ID__", buildId));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), firebaseSwConfigPlugin()],
+  plugins: [react(), firebaseSwConfigPlugin(), swBuildIdPlugin()],
 });

@@ -1,4 +1,5 @@
-const CACHE = "zubrilka-v11";
+// __BUILD_ID__ подставляет vite.config.js при сборке (swBuildIdPlugin). Руками версию менять не нужно.
+const CACHE = "zubrilka-__BUILD_ID__";
 
 try {
   importScripts("/firebase-sw-config.js");

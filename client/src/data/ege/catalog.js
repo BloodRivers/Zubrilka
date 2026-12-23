@@ -9,7 +9,11 @@ export const USE_SUBJECT_ICONS = {
 
 export const USE_TASK_GROUPS = [
   { task: "1", title: "Части речи", ids: ["pronouns", "adverbs", "conjunctions", "prepositions", "particles"] },
+  { task: "1", title: "Графы и таблицы", ids: ["inf-task1"] },
   { task: "2", title: "Таблицы истинности", ids: ["inf-task2"] },
+  { task: "4", title: "Кодирование и условие Фано", ids: ["inf-task4"] },
+  { task: "5", title: "Анализ алгоритмов", ids: ["inf-task5"] },
+  { task: "7", title: "Кодирование информации", ids: ["inf-task7"] },
   { task: "3", title: "Стили речи", ids: ["speech-styles"] },
   { task: "4", title: "Ударения", ids: ["stress"] },
   { task: "5", title: "Паронимы", ids: ["paronyms"] },

@@ -223,7 +223,8 @@ function normalizeSummaryForStore(summary) {
   return [];
 }
 
-export async function setNotePublic(id, isPublic, subjectName) {
+/** Публикация и снятие с публикации для любой публичной коллекции: автор и дата ставятся только при публикации. */
+async function setPublicState(collectionName, id, isPublic, subjectName) {
   const profile = await getUserProfile().catch(() => null);
   const photo = profile?.photo_url || auth.currentUser?.photoURL || "";
   const patch = {
@@ -234,7 +235,11 @@ export async function setNotePublic(id, isPublic, subjectName) {
     author_photo_url: isPublic ? photo : "",
   };
   if (subjectName !== undefined) patch.subject_name = isPublic ? subjectName : "";
-  return setDoc(doc(db, "notes", id), patch, { merge: true });
+  return setDoc(doc(db, collectionName, id), patch, { merge: true });
+}
+
+export function setNotePublic(id, isPublic, subjectName) {
+  return setPublicState("notes", id, isPublic, subjectName);
 }
 
 export async function deleteNote(id) {
@@ -281,18 +286,8 @@ export async function saveTest({ note_ids, type, questions, modes, quizlet, matc
   });
 }
 
-export async function setTestPublic(id, isPublic, subjectName) {
-  const profile = await getUserProfile().catch(() => null);
-  const photo = profile?.photo_url || auth.currentUser?.photoURL || "";
-  const patch = {
-    public: Boolean(isPublic),
-    published_at: isPublic ? serverTimestamp() : null,
-    author_name: isPublic ? profile?.name || "" : "",
-    author_uid: isPublic ? uid() : "",
-    author_photo_url: isPublic ? photo : "",
-  };
-  if (subjectName !== undefined) patch.subject_name = isPublic ? subjectName : "";
-  return setDoc(doc(db, "tests", id), patch, { merge: true });
+export function setTestPublic(id, isPublic, subjectName) {
+  return setPublicState("tests", id, isPublic, subjectName);
 }
 
 export async function updateTest(id, { title, public: isPublic }) {

@@ -43,7 +43,10 @@ const MIRROR_PROPS = [
   "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantLigatures", "letterSpacing", "lineHeight", "tabSize",
   "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "boxSizing", "whiteSpace", "overflowWrap", "wordBreak",
 ];
-const INITIAL_METRICS = { markerLeft: 14, markerTop: 12, caretLeft: 14, caretTop: 12, lineHeight: 20, width: 0, height: 0, selecting: false };
+const INITIAL_METRICS = { markerLeft: 14, markerTop: 12, caretLeft: 14, caretTop: 12, lineHeight: 20, width: 0, height: 0, selecting: false, line: 0, lineTop: 12, lineBox: 20, caretY: 12 };
+const NEWLINE_WIDTH = 7;
+const SELECTION_RADIUS = 4;
+const SELECTION_COLOR = "rgba(128, 128, 128, 0.38)";
 const LINE_STYLE = { minHeight: "1.55em", position: "relative" };
 const GUTTER_STYLE = { position: "absolute", left: -34, top: 0, width: 24, textAlign: "right", opacity: 0.55, userSelect: "none" };
 const ROW_HEIGHT = 29;
@@ -134,6 +137,42 @@ function ToolButton({ active, title, onClick, icon: Icon, t }) {
   );
 }
 
+/**
+ * Контур выделения для блока связанных строк (каждая: { left, right, top, bottom }) как SVG-путь.
+ * Скругляются все повороты контура, внешние и внутренние; прямые участки остаются прямыми.
+ */
+function selectionPath(run, radius) {
+  const pts = [];
+  for (const row of run) pts.push([row.right, row.top], [row.right, row.bottom]);
+  for (let i = run.length - 1; i >= 0; i--) pts.push([run[i].left, run[i].bottom], [run[i].left, run[i].top]);
+  const unique = pts.filter((p, i) => {
+    const q = pts[(i + pts.length - 1) % pts.length];
+    return p[0] !== q[0] || p[1] !== q[1];
+  });
+  const poly = unique.filter((p, i) => {
+    const a = unique[(i + unique.length - 1) % unique.length];
+    const b = unique[(i + 1) % unique.length];
+    return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+  });
+  const n = poly.length;
+  if (n < 4) return "";
+  const corners = poly.map((v, i) => {
+    const p = poly[(i + n - 1) % n];
+    const next = poly[(i + 1) % n];
+    const dp = Math.hypot(p[0] - v[0], p[1] - v[1]);
+    const dn = Math.hypot(next[0] - v[0], next[1] - v[1]);
+    const r = Math.min(radius, dp / 2, dn / 2);
+    return {
+      v: v.join(" "),
+      a: `${v[0] + ((p[0] - v[0]) * r) / dp} ${v[1] + ((p[1] - v[1]) * r) / dp}`,
+      b: `${v[0] + ((next[0] - v[0]) * r) / dn} ${v[1] + ((next[1] - v[1]) * r) / dn}`,
+    };
+  });
+  let d = `M${corners[0].b}`;
+  for (let i = 1; i < n; i++) d += `L${corners[i].a}Q${corners[i].v} ${corners[i].b}`;
+  return `${d}L${corners[0].a}Q${corners[0].v} ${corners[0].b}Z`;
+}
+
 export function CodeBlock({ code, style }) {
   const { t, theme, codeLigatures, setCodeLigatures } = useTheme();
   const [wrap, toggleWrap] = useStoredFlag(KEYS.wrap, false);
@@ -202,6 +241,8 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   const outputRef = useRef(null);
   const resizeRef = useRef(null);
   const caretRef = useRef(null);
+  const bandRef = useRef(null);
+  const selSigRef = useRef("");
   const mirrorRef = useRef(null);
   const frameRef = useRef(0);
   const busyRef = useRef(false);
@@ -213,6 +254,7 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   const [outputHeight, setOutputHeight] = useState(84);
   const [query, setQuery] = useState("");
   const [argNames, setArgNames] = useState([]);
+  const [selPaths, setSelPaths] = useState([]);
   const [active, setActive] = useState(0);
   const [navigated, setNavigated] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -236,11 +278,11 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     if (!lineNumbers) return renderTokens(shown, colors);
     return tokenLines(shown).map((line, i) => (
       <div key={i} style={LINE_STYLE}>
-        <span style={{ ...GUTTER_STYLE, color: t.sub }}>{i + 1}</span>
+        <span style={focused && i === metrics.line ? { ...GUTTER_STYLE, color: t.text, opacity: 1, fontWeight: 700 } : { ...GUTTER_STYLE, color: t.sub }}>{i + 1}</span>
         {line.length ? renderTokens(line, colors) : "\u200b"}
       </div>
     ));
-  }, [syntax, brackets, lineNumbers, tokens, colors, t.sub]);
+  }, [syntax, brackets, lineNumbers, tokens, colors, t.sub, t.text, focused, metrics.line]);
 
   // Позиция курсора считается по зеркальному блоку с теми же шрифтом, отступами и переносами.
   const measure = useCallback(() => {
@@ -257,22 +299,98 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     }
     for (const key of MIRROR_PROPS) mirror.style[key] = cs[key];
     mirror.style.width = `${el.clientWidth}px`;
+    const text = el.value;
+    const markerAt = (index) => {
+      mirror.textContent = text.slice(0, index);
+      const span = document.createElement("span");
+      span.textContent = text.slice(index, index + 1) || ".";
+      mirror.append(span);
+      return span;
+    };
     const at = el.selectionStart;
-    mirror.textContent = el.value.slice(0, at);
-    const marker = document.createElement("span");
-    marker.textContent = el.value.slice(at, at + 1) || ".";
-    mirror.append(marker);
+    const marker = markerAt(at);
+    const lh = Number.parseFloat(cs.lineHeight) || 20;
+    // Inline-блок маркера короче строки: верх строки = верх маркера минус половина интерлиньяжа.
+    const lead = (lh - marker.offsetHeight) / 2;
     const next = {
       markerLeft: marker.offsetLeft,
       markerTop: marker.offsetTop,
       caretLeft: marker.offsetLeft - el.scrollLeft,
       caretTop: marker.offsetTop - el.scrollTop,
-      lineHeight: Number.parseFloat(cs.lineHeight) || 20,
+      lineHeight: lh,
       width: el.clientWidth,
       height: el.clientHeight,
       selecting: el.selectionStart !== el.selectionEnd,
+      line: text.slice(0, at).split("\n").length - 1,
+      lineTop: marker.offsetTop - lead,
+      lineBox: lh,
+      caretY: marker.offsetTop - lead,
     };
+    // При переносе строк подсвечивается вся строка кода целиком, а не одна визуальная строка.
+    if (el.getAttribute("wrap") === "soft") {
+      const start = text.lastIndexOf("\n", at - 1) + 1;
+      let end = text.indexOf("\n", at);
+      if (end === -1) end = text.length;
+      const top = markerAt(start).offsetTop - lead;
+      const bottom = markerAt(end).offsetTop - lead + lh;
+      next.lineTop = top;
+      next.lineBox = Math.max(lh, bottom - top);
+    }
+    // Выделение: по одному прямоугольнику на визуальную строку, перенос строки тоже покрыт небольшой плашкой.
+    let paths = [];
+    if (next.selecting) {
+      mirror.textContent = text;
+      const node = mirror.firstChild;
+      if (node) {
+        const origin = mirror.getBoundingClientRect();
+        const range = document.createRange();
+        const rows = new Map();
+        const addRow = (r, extra) => {
+          const top = r.top - origin.top - lead;
+          const left = r.left - origin.left;
+          const right = left + r.width + extra;
+          const key = Math.round(top);
+          const row = rows.get(key);
+          if (row) {
+            row.left = Math.min(row.left, left);
+            row.right = Math.max(row.right, right);
+          } else {
+            rows.set(key, { left, right, top });
+          }
+        };
+        range.setStart(node, el.selectionStart);
+        range.setEnd(node, el.selectionEnd);
+        for (const r of range.getClientRects()) if (r.width > 0.5) addRow(r, 0);
+        for (let nl = text.indexOf("\n", el.selectionStart); nl !== -1 && nl < el.selectionEnd; nl = text.indexOf("\n", nl + 1)) {
+          range.setStart(node, nl);
+          range.setEnd(node, nl + 1);
+          const r = range.getClientRects()[0];
+          if (r) addRow({ left: r.left, top: r.top, width: 0 }, NEWLINE_WIDTH);
+        }
+        // Координаты округляются: соседние строки делят одну границу без щелей и наложений.
+        const list = [...rows.values()]
+          .sort((a, b) => a.top - b.top)
+          .map((row) => ({ left: Math.round(row.left), right: Math.round(row.right), raw: row.top }));
+        const touches = (upper, lower) => !!upper && !!lower && Math.abs(lower.raw - (upper.raw + lh)) < 2;
+        // Строки, идущие вплотную, собираются в один блок: один контур на блок.
+        const runs = [];
+        list.forEach((row, i) => {
+          const joined = touches(list[i - 1], row);
+          const top = joined ? Math.round(list[i - 1].raw + lh) : Math.round(row.raw);
+          const cell = { left: row.left, right: row.right, top, bottom: Math.round(row.raw + lh) };
+          if (joined) runs[runs.length - 1].push(cell);
+          else runs.push([cell]);
+        });
+        paths = runs.map((run) => selectionPath(run, SELECTION_RADIUS)).filter(Boolean);
+      }
+    }
+    const sig = paths.join("|");
+    if (selSigRef.current !== sig) {
+      selSigRef.current = sig;
+      setSelPaths(paths);
+    }
     setMetrics((prev) => (Object.keys(next).every((key) => prev[key] === next[key]) ? prev : next));
+    if (bandRef.current) bandRef.current.style.transform = `translateY(${-el.scrollTop}px)`;
   }, []);
 
   const scheduleCaret = useCallback(() => {
@@ -283,6 +401,31 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   useEffect(() => {
     scheduleCaret();
   }, [value, wrap, lineNumbers, codeLigatures, scheduleCaret]);
+
+  // Выделение мышью должно обновляться во время протягивания, а не только при отпускании кнопки.
+  useEffect(() => {
+    const el = taRef.current;
+    if (!el) return undefined;
+    const onUp = () => {
+      document.removeEventListener("mousemove", scheduleCaret);
+      document.removeEventListener("mouseup", onUp);
+      scheduleCaret();
+    };
+    const onDown = () => {
+      document.addEventListener("mousemove", scheduleCaret);
+      document.addEventListener("mouseup", onUp);
+    };
+    el.addEventListener("mousedown", onDown);
+    el.addEventListener("selectionchange", scheduleCaret);
+    document.addEventListener("selectionchange", scheduleCaret);
+    return () => {
+      el.removeEventListener("mousedown", onDown);
+      el.removeEventListener("selectionchange", scheduleCaret);
+      document.removeEventListener("selectionchange", scheduleCaret);
+      document.removeEventListener("mousemove", scheduleCaret);
+      document.removeEventListener("mouseup", onUp);
+    };
+  }, [scheduleCaret]);
 
   useEffect(() => {
     const el = taRef.current;
@@ -427,6 +570,8 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
   };
 
   const syncScroll = (e) => {
+    // Сдвиг полосы ставится сразу, без ожидания кадра, иначе она отстаёт от текста.
+    if (bandRef.current) bandRef.current.style.transform = `translateY(${-e.target.scrollTop}px)`;
     if (preRef.current) {
       preRef.current.scrollTop = e.target.scrollTop;
       preRef.current.scrollLeft = e.target.scrollLeft;
@@ -455,7 +600,7 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
     whiteSpace: wrap ? "pre-wrap" : "pre", overflowWrap: wrap ? "anywhere" : "normal", wordBreak: wrap ? "break-word" : "normal",
   };
 
-  const { markerLeft, markerTop, caretLeft, caretTop, lineHeight, width, height: boxHeight, selecting } = metrics;
+  const { markerLeft, caretLeft, caretTop, lineHeight, width, height: boxHeight, selecting, lineTop, lineBox, caretY } = metrics;
   const popupHeight = suggestions.length * ROW_HEIGHT + 8;
   const popupBelow = caretTop + lineHeight;
   const popupFlips = popupBelow + popupHeight > boxHeight - 4 && caretTop - popupHeight > 4;
@@ -492,14 +637,31 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
       </div>
       <div ref={splitRef} style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         <div style={{ position: "relative", flex: 1, minHeight: fill ? 80 : 260 }}>
+          {focused && !selecting && (
+            <div
+              aria-hidden="true"
+              ref={(node) => {
+                bandRef.current = node;
+                if (node && taRef.current) node.style.transform = `translateY(${-taRef.current.scrollTop}px)`;
+              }}
+              style={{ position: "absolute", left: 4, right: 4, top: lineTop, height: lineBox, borderRadius: 5, background: theme === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)", pointerEvents: "none" }}
+            />
+          )}
           <pre ref={preRef} aria-hidden="true" style={{ ...shared, zIndex: 2, color: t.text, background: "transparent", overflow: "hidden", pointerEvents: "none" }}>
             {value ? body : lineNumbers ? <div style={LINE_STYLE}><span style={{ ...GUTTER_STYLE, color: t.sub }}>1</span>{placeholder}</div> : placeholder}
             {value.endsWith("\n") && !lineNumbers ? "\u200b" : null}
+            {focused && selPaths.length > 0 && (
+              <svg aria-hidden="true" width="1" height="1" style={{ position: "absolute", left: 0, top: 0, zIndex: -1, overflow: "visible", pointerEvents: "none" }}>
+                {selPaths.map((d, i) => (
+                  <path key={i} d={d} fill={SELECTION_COLOR} />
+                ))}
+              </svg>
+            )}
             {focused && !selecting && (
               <span
                 ref={caretRef}
                 className="code-editor-caret"
-                style={{ position: "absolute", left: markerLeft, top: markerTop, height: 20, background: t.text }}
+                style={{ position: "absolute", left: markerLeft, top: caretY, height: lineHeight, background: t.text }}
               />
             )}
           </pre>

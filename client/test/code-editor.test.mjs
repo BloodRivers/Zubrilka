@@ -109,7 +109,7 @@ assert.equal(wordBefore("a = (", 5), "");
   assert.ok(!symbols.includes("hidden"));
   assert.ok(!symbols.includes("skipped"));
   assert.equal(suggestSymbols(symbols, "tot")[0], "total");
-  assert.ok(!suggestSymbols(symbols, "total").includes("total"));
+  assert.ok(suggestSymbols(symbols, "total").includes("total"));
   assert.deepEqual(suggestSymbols(symbols, ""), []);
   assert.ok(suggestSymbols(symbols, "p").every((s) => s.toLowerCase().startsWith("p")));
   assert.ok(suggestSymbols(symbols, "pri").length <= 5);

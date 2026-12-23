@@ -1,134 +1,76 @@
 // Черновики доски задания 13 — только на устройстве: штрихи могут быть тяжёлыми.
 // Отметки «решено» — крошечные, им хватает localStorage.
+import { createIdbStore } from "./utils/idb.js";
 
-const DB_NAME = "zubrilka-math";
-const STORE = "boards";
-let dbPromise;
+const store = createIdbStore("zubrilka-math", "boards");
 
-function open() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const rq = indexedDB.open(DB_NAME, 1);
-      rq.onupgradeneeded = () => rq.result.createObjectStore(STORE);
-      rq.onsuccess = () => resolve(rq.result);
-      rq.onerror = () => reject(rq.error);
-    });
-  }
-  return dbPromise;
-}
-
+const NAMESPACES = ["equation", "inequality"];
 const boardKey = (uid, itemId) => `${uid || "anon"}:${itemId}`;
+const userPrefix = (uid) => `${uid || "anon"}:`;
+const hasStrokes = (value) => Array.isArray(value) && value.length > 0;
 
-export async function saveMathBoard(uid, itemId, strokes) {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    const store = tx.objectStore(STORE);
-    // Очищенная доска должна убрать старый черновик, а не оставить пустышку.
-    if (!strokes?.length) store.delete(boardKey(uid, itemId));
-    else store.put(strokes, boardKey(uid, itemId));
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+export function saveMathBoard(uid, itemId, strokes) {
+  const key = boardKey(uid, itemId);
+  // Очищенная доска должна убрать старый черновик, а не оставить пустышку.
+  if (!strokes?.length) return store.remove(key);
+  return store.put(strokes, key);
 }
 
 export async function getMathBoard(uid, boardId, legacyItemId = null) {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readonly");
-    const store = tx.objectStore(STORE);
-    const rq = store.get(boardKey(uid, boardId));
-    rq.onsuccess = () => {
-      if (Array.isArray(rq.result)) return resolve(rq.result);
-      if (legacyItemId == null) return resolve([]);
-      const legacy = store.get(boardKey(uid, legacyItemId));
-      legacy.onsuccess = () => resolve(Array.isArray(legacy.result) ? legacy.result : []);
-      legacy.onerror = () => reject(legacy.error);
-    };
-    rq.onerror = () => reject(rq.error);
-  });
+  const board = await store.get(boardKey(uid, boardId));
+  if (Array.isArray(board)) return board;
+  if (legacyItemId == null) return [];
+  const legacy = await store.get(boardKey(uid, legacyItemId));
+  return Array.isArray(legacy) ? legacy : [];
+}
+
+/** Разбирает ключ вида "uid:namespace:id" (или старый "uid:id" для уравнений). null — битый ключ. */
+function parseBoardKey(key, prefix) {
+  const rest = String(key).slice(prefix.length);
+  for (const namespace of NAMESPACES) {
+    if (rest.startsWith(`${namespace}:`)) return { namespace, itemId: rest.slice(namespace.length + 1) };
+  }
+  return /^\d+$/.test(rest) ? { namespace: "equation", itemId: rest } : null;
+}
+
+/** Все непустые доски пользователя: [{ namespace, itemId, strokes }]. */
+async function userBoards(uid) {
+  const prefix = userPrefix(uid);
+  const boards = [];
+  for (const { key, value } of await store.entries()) {
+    if (!String(key).startsWith(prefix) || !hasStrokes(value)) continue;
+    const parsed = parseBoardKey(key, prefix);
+    if (parsed) boards.push({ ...parsed, strokes: value });
+  }
+  return boards;
 }
 
 export async function listMathBoardAttempts(uid, namespace = "equation") {
-  const db = await open();
-  const userPrefix = `${uid || "anon"}:`;
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readonly");
-    const store = tx.objectStore(STORE);
-    const keysRequest = store.getAllKeys();
-    const valuesRequest = store.getAll();
-    tx.oncomplete = () => {
-      const attempts = {};
-      const keys = keysRequest.result || [];
-      const values = valuesRequest.result || [];
-      keys.forEach((key, index) => {
-        if (!String(key).startsWith(userPrefix) || !Array.isArray(values[index]) || !values[index].length) return;
-        const id = String(key).slice(userPrefix.length);
-        const namespacePrefix = `${namespace}:`;
-        const itemId = id.startsWith(namespacePrefix) ? id.slice(namespacePrefix.length) : namespace === "equation" && /^\d+$/.test(id) ? id : null;
-        if (itemId) attempts[itemId] = true;
-      });
-      resolve(attempts);
-    };
-    tx.onerror = () => reject(tx.error);
-  });
+  const attempts = {};
+  for (const board of await userBoards(uid)) {
+    if (board.namespace === namespace) attempts[board.itemId] = true;
+  }
+  return attempts;
 }
 
 export async function exportMathBoards(uid) {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readonly");
-    const store = tx.objectStore(STORE);
-    const keysRequest = store.getAllKeys();
-    const valuesRequest = store.getAll();
-    tx.oncomplete = () => {
-      const prefix = `${uid || "anon"}:`;
-      const boards = [];
-      (keysRequest.result || []).forEach((key, index) => {
-        const value = valuesRequest.result?.[index];
-        const keyString = String(key);
-        if (!keyString.startsWith(prefix) || !Array.isArray(value) || !value.length) return;
-        let itemId = keyString.slice(prefix.length);
-        let namespace = "equation";
-        if (itemId.startsWith("equation:")) {
-          itemId = itemId.slice("equation:".length);
-        } else if (itemId.startsWith("inequality:")) {
-          namespace = "inequality";
-          itemId = itemId.slice("inequality:".length);
-        }
-        if (/^\d+$/.test(itemId)) boards.push({ namespace, item_id: itemId, strokes: value });
-      });
-      resolve(boards);
-    };
-    tx.onerror = () => reject(tx.error);
-  });
+  return (await userBoards(uid))
+    .filter(({ itemId }) => /^\d+$/.test(itemId))
+    .map(({ namespace, itemId, strokes }) => ({ namespace, item_id: itemId, strokes }));
 }
 
 export async function importMathBoards(uid, boards = []) {
   await Promise.all(boards.map(({ namespace = "equation", item_id, strokes }) => {
-    if (!["equation", "inequality"].includes(namespace)) return Promise.resolve();
+    if (!NAMESPACES.includes(namespace)) return Promise.resolve();
     if (!/^\d+$/.test(String(item_id)) || !Array.isArray(strokes)) return Promise.resolve();
     return saveMathBoard(uid, `${namespace}:${item_id}`, strokes);
   }));
 }
 
 /** Удалить все доски пользователя из этого браузера. */
-export async function deleteMathBoardsForUser(uid) {
-  const db = await open();
-  const prefix = `${uid || "anon"}:`;
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    const store = tx.objectStore(STORE);
-    const keysRequest = store.getAllKeys();
-    keysRequest.onsuccess = () => {
-      for (const key of keysRequest.result || []) {
-        if (String(key).startsWith(prefix)) store.delete(key);
-      }
-    };
-    keysRequest.onerror = () => reject(keysRequest.error);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+export function deleteMathBoardsForUser(uid) {
+  const prefix = userPrefix(uid);
+  return store.removeWhere((key) => String(key).startsWith(prefix));
 }
 
 const solvedKey = (uid, namespace = "equation") => `zubrilka:math:solved:${uid || "anon"}${namespace === "equation" ? "" : `:${namespace}`}`;

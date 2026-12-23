@@ -129,8 +129,6 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     scrollbar-color: var(--code-scrollbar-thumb) transparent;
     scrollbar-gutter: stable;
   }
-  .code-editor-scroll::selection { background: rgba(128, 128, 128, 0.38); color: transparent; }
-  .code-editor-scroll::-moz-selection { background: rgba(128, 128, 128, 0.38); color: transparent; }
   .code-editor-scroll::-webkit-scrollbar, .code-output-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
   .code-editor-scroll::-webkit-scrollbar-track, .code-output-scroll::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
   .code-editor-scroll::-webkit-scrollbar-thumb, .code-output-scroll::-webkit-scrollbar-thumb {
@@ -145,6 +143,10 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     background-clip: padding-box;
   }
 }
+
+/* Выделение рисует сам редактор (скруглённые прямоугольники), нативное прячем. */
+.code-editor-scroll::selection { background: transparent; color: transparent; }
+.code-editor-scroll::-moz-selection { background: transparent; color: transparent; }
 
 .out-resizer-grip { width: 36px; height: 3px; border-radius: 999px; background: currentColor; opacity: 0.5; }
 .out-resizer:hover .out-resizer-grip { opacity: 1; }

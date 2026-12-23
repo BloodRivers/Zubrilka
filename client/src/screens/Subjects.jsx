@@ -16,7 +16,25 @@ import {
   TrendingUp,
   HeartPulse,
   MapPin,
+  Binary,
+  Brain,
+  Code,
+  Cpu,
+  Dna,
+  Earth,
+  Laptop,
+  Leaf,
+  Microscope,
+  NotebookPen,
+  PencilRuler,
+  Scale,
+  ScrollText,
+  Sigma,
+  Stethoscope,
+  Wrench,
   X,
+  Check,
+  ChevronDown,
 } from "lucide-react";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
@@ -35,6 +53,7 @@ import { getCachedScreen, setCachedScreen } from "../screenCache";
 
 const ICONS = {
   Book, FlaskConical, Calculator, Languages, Globe, Atom, Landmark, Palette, Music2, Dumbbell, TrendingUp, HeartPulse, MapPin,
+  Binary, Brain, Code, Cpu, Dna, Earth, Laptop, Leaf, Microscope, NotebookPen, PencilRuler, Scale, ScrollText, Sigma, Stethoscope, Wrench,
 };
 const ICON_KEYS = Object.keys(ICONS);
 
@@ -52,8 +71,10 @@ const SUBJECT_COLORS = [
 const PREMADE_SUBJECTS = [
   "Математика", "Алгебра", "Геометрия", "Русский язык",
   "Литература", "История", "Обществознание", "Английский язык",
-  "Немецкий язык", "Физика", "Химия", "Биология",
-  "География", "Информатика", "ОБЖ",
+  "Немецкий язык", "Французский язык", "Испанский язык", "Физика",
+  "Химия", "Биология", "География", "Информатика",
+  "ОБЖ", "Астрономия", "Экология", "Экономика", "Право",
+  "Технология", "Музыка", "ИЗО", "Физкультура", "МХК", "Окружающий мир",
 ];
 
 
@@ -232,18 +253,133 @@ function PickerWheel({ value, onSelect, items, getValue = (x) => x, renderItem, 
   );
 }
 
+function NameCombo({ t, value, onChange, options }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
+  }, [open]);
+
+  const q = value.trim().toLowerCase();
+  const exact = options.some((o) => o.toLowerCase() === q);
+  const filtered = !q || exact ? options : options.filter((o) => o.toLowerCase().includes(q));
+  const list = filtered.length ? filtered : options;
+
+  return (
+    <div ref={wrapRef} style={{ position: "relative", marginBottom: 16 }}>
+      <div style={{ position: "relative" }}>
+        <input
+          value={value}
+          onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}
+          placeholder="Например, Математика"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            padding: "14px 42px 14px 16px",
+            borderRadius: 14,
+            border: `1px solid ${t.border}`,
+            background: t.raised,
+            color: t.text,
+            fontSize: 15,
+            fontFamily: "inherit",
+            outline: "none",
+          }}
+        />
+        <button
+          type="button"
+          className="press"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Показать варианты"
+          style={{
+            position: "absolute",
+            right: 6,
+            top: 6,
+            bottom: 6,
+            width: 34,
+            border: "none",
+            borderRadius: 10,
+            background: "transparent",
+            color: t.sub,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <ChevronDown size={18} style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform 180ms ease" }} />
+        </button>
+      </div>
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 6px)",
+            left: 0,
+            right: 0,
+            zIndex: 30,
+            background: t.surface,
+            border: `1px solid ${t.border}`,
+            borderRadius: 14,
+            padding: 6,
+            boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
+            maxHeight: 220,
+            overflowY: "auto",
+          }}
+        >
+          {list.map((o) => {
+            const active = o === value;
+            return (
+              <button
+                key={o}
+                type="button"
+                className="rowpress"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onChange(o); setOpen(false); }}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  padding: "11px 12px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: "transparent",
+                  color: t.text,
+                  fontSize: 14,
+                  fontFamily: "inherit",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o}</span>
+                {active && <Check size={15} color={t.sub} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SubjectModal({ open, initial, onClose, onSave, onDelete }) {
   const { t } = useTheme();
   const { alert } = useAlert();
   const [name, setName] = useState("");
-  const [custom, setCustom] = useState(false);
   const [icon, setIcon] = useState("Book");
   const [color, setColor] = useState(null);
 
   useEffect(() => {
     if (open) {
       setName(initial?.name ?? "");
-      setCustom(Boolean(initial) && !PREMADE_SUBJECTS.includes(initial.name));
       setIcon(initial?.icon ?? "Book");
       setColor(initial?.color ?? null);
     }
@@ -285,81 +421,7 @@ function SubjectModal({ open, initial, onClose, onSave, onDelete }) {
           }}
         >
           <FieldLabel t={t}>Название</FieldLabel>
-          {!custom ? (
-            <>
-              <PickerWheel
-                value={name}
-                items={PREMADE_SUBJECTS}
-                onSelect={(s) => setName(s)}
-                itemWidth={NAME_WIDTH}
-                itemHeight={NAME_HEIGHT}
-                renderItem={(s, isActive) => (
-                  <div
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      borderRadius: 999,
-                      border: "none",
-                      background: isActive ? t.invBg : t.raised,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: "0 14px",
-                      boxSizing: "border-box",
-                      overflow: "hidden",
-                      color: isActive ? t.inv : t.text,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {s}
-                  </div>
-                )}
-              />
-              <button
-                type="button"
-                className="press"
-                onClick={() => setCustom(true)}
-                style={{
-                  margin: "10px auto 16px",
-                  display: "block",
-                  padding: "9px 16px",
-                  borderRadius: 999,
-                  border: `1px solid ${t.border}`,
-                  background: t.raised,
-                  color: t.sub,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  fontFamily: "inherit",
-                  cursor: "pointer",
-                }}
-              >
-                Другое…
-              </button>
-            </>
-          ) : (
-            <input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Своё название"
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "14px 16px",
-                borderRadius: 14,
-                border: `1px solid ${t.border}`,
-                background: t.raised,
-                color: t.text,
-                fontSize: 15,
-                fontFamily: "inherit",
-                outline: "none",
-                marginBottom: 16,
-              }}
-            />
-          )}
+          <NameCombo t={t} value={name} onChange={setName} options={PREMADE_SUBJECTS} />
 
           <FieldLabel t={t}>Цвет</FieldLabel>
           <PickerWheel
