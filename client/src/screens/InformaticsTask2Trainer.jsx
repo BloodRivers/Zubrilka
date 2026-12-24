@@ -105,7 +105,7 @@ export default function InformaticsTask2Trainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === slug);
+  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "inf-task2"));
   const py = usePython();
   const queueRef = useRef([]);
   const inputRef = useRef(null);

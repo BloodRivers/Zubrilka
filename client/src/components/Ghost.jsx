@@ -80,34 +80,6 @@ export function GhostList({ count = 5 }) {
   );
 }
 
-/** Карточки конспектов. */
-export function GhostCards({ count = 4 }) {
-  const { t } = useTheme();
-  return (
-    <div aria-busy="true" aria-label="Загрузка">
-      {Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          style={{
-            padding: "16px 18px",
-            marginBottom: 12,
-            borderRadius: 20,
-            background: t.surface,
-            border: `1px solid ${t.border}`,
-          }}
-        >
-          <Bone width={`${50 + (i % 3) * 12}%`} height={16} radius={8} />
-          <Bone width={`${70 - (i % 2) * 10}%`} height={12} radius={6} style={{ marginTop: 12 }} />
-          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-            <Bone width={64} height={24} radius={999} />
-            <Bone width={52} height={24} radius={999} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Карточки конспектов и тестов: та же геометрия, что у NoteCard и SavedTestCard. */
 export function GhostNoteCards({ count = 4 }) {
   const { t } = useTheme();

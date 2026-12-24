@@ -47,7 +47,7 @@ export default function RootsTrainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === slug);
+  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "roots"));
   const inputRef = useRef(null);
   const [tab, setTab] = useState("theory");
   const [input, setInput] = useState("");

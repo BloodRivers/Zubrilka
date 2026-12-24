@@ -140,7 +140,3 @@ export function generateTask4(seed = Math.floor(Math.random() * 2 ** 31), kind =
   if (!TASK4_KINDS.includes(kind)) throw new Error(`Неизвестный тип задания 4: ${kind}`);
   return { seed, ...makeInstance(mulberry32(seed), kind) };
 }
-
-export function randomTask4(kind) {
-  return generateTask4(Math.floor(Math.random() * 2 ** 31), kind);
-}

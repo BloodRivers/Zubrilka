@@ -19,6 +19,7 @@ import InformaticsTask7Trainer from "./InformaticsTask7Trainer";
 import InformaticsTask16Trainer from "./InformaticsTask16Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
 import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
+import NotFound from "./NotFound";
 import { TRAINER_LIST } from "../data/ege/trainers";
 import { EASE } from "../theme/theme";
 
@@ -35,6 +36,30 @@ export default function Trainer(props) {
   );
 }
 
+// Новый тренажёр: строка здесь, в TRAINER_LIST и в USE_TASK_GROUPS.
+const VIEWS = {
+  stress: StressTrainer,
+  paronyms: ParonymsTrainer,
+  pronouns: PronounsTrainer,
+  adverbs: AdverbsTrainer,
+  conjunctions: ConjunctionsTrainer,
+  prepositions: PrepositionsTrainer,
+  particles: ParticlesTrainer,
+  roots: RootsTrainer,
+  "speech-styles": SpeechStylesTrainer,
+  prepri: PrePriTrainer,
+  "n-nn": NnTrainer,
+  "expressive-means": ExpressiveMeansTheory,
+  "inf-task1": InformaticsTask1Trainer,
+  "inf-task2": InformaticsTask2Trainer,
+  "inf-task4": InformaticsTask4Trainer,
+  "inf-task5": InformaticsTask5Trainer,
+  "inf-task7": InformaticsTask7Trainer,
+  "inf-task16": InformaticsTask16Trainer,
+  "math-equations": MathEquationsTrainer,
+  "math-inequalities": MathInequalitiesTrainer,
+};
+
 function TrainerView({ slug: slugProp }) {
   const params = useParams();
   let slug = slugProp || params.slug;
@@ -44,24 +69,6 @@ function TrainerView({ slug: slugProp }) {
     const match = TRAINER_LIST.find((x) => x.useSubject === subject && String(x.task) === taskNum);
     if (match) slug = match.id;
   }
-  if (slug === "paronyms") return <ParonymsTrainer />;
-  if (slug === "pronouns") return <PronounsTrainer level={level} />;
-  if (slug === "adverbs") return <AdverbsTrainer level={level} />;
-  if (slug === "conjunctions") return <ConjunctionsTrainer level={level} />;
-  if (slug === "prepositions") return <PrepositionsTrainer level={level} />;
-  if (slug === "particles") return <ParticlesTrainer level={level} />;
-  if (slug === "roots") return <RootsTrainer />;
-  if (slug === "speech-styles") return <SpeechStylesTrainer />;
-  if (slug === "prepri") return <PrePriTrainer />;
-  if (slug === "n-nn") return <NnTrainer />;
-  if (slug === "expressive-means") return <ExpressiveMeansTheory />;
-  if (slug === "inf-task1") return <InformaticsTask1Trainer />;
-  if (slug === "inf-task2") return <InformaticsTask2Trainer />;
-  if (slug === "inf-task4") return <InformaticsTask4Trainer />;
-  if (slug === "inf-task5") return <InformaticsTask5Trainer />;
-  if (slug === "inf-task7") return <InformaticsTask7Trainer />;
-  if (slug === "inf-task16") return <InformaticsTask16Trainer />;
-  if (slug === "math-equations") return <MathEquationsTrainer />;
-  if (slug === "math-inequalities") return <MathInequalitiesTrainer />;
-  return <StressTrainer />;
+  const View = Object.hasOwn(VIEWS, slug) ? VIEWS[slug] : NotFound;
+  return <View level={level} />;
 }

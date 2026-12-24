@@ -22,7 +22,7 @@ export default function ParonymsTrainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === slug);
+  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "paronyms"));
   const queueRef = useRef([]);
   const optsRef = useRef([]);
   const masteredRef = useRef(new Set());

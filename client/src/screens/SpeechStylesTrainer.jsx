@@ -20,7 +20,7 @@ export default function SpeechStylesTrainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((item) => item.id === slug);
+  const trainer = TRAINER_LIST.find((item) => item.id === (slug || "speech-styles"));
   const optionsRef = useRef([]);
   const [tab, setTab] = useState("theory");
   const [locked, setLocked] = useState(false);

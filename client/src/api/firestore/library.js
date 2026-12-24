@@ -5,21 +5,17 @@ import { uid } from "./core";
 import { getUserProfile } from "./profile";
 import { listResults } from "./results";
 
-export async function listPublicNotes() {
-  const q = query(collection(db, "notes"), where("public", "==", true));
+/** Публичные документы коллекции, свежие сверху. filters сужают выборку. */
+async function listPublic(name, ...filters) {
+  const q = query(collection(db, name), ...filters, where("public", "==", true));
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
 }
 
-export async function listPublicTests() {
-  const q = query(collection(db, "tests"), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
+export const listPublicNotes = () => listPublic("notes");
+export const listPublicTests = () => listPublic("tests");
 
 /** Публичные тесты, связанные с конспектом (note_ids содержит id). */
 export async function listPublicTestsForNote(noteId) {
@@ -37,21 +33,8 @@ export async function countPublishedContent() {
   return { notes: notesSnap.size, tests: testsSnap.size };
 }
 
-export async function listPublicNotesByUser(userId) {
-  const q = query(collection(db, "notes"), where("owner_id", "==", userId), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
-
-export async function listPublicTestsByUser(userId) {
-  const q = query(collection(db, "tests"), where("owner_id", "==", userId), where("public", "==", true));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (b.published_at?.toMillis?.() || 0) - (a.published_at?.toMillis?.() || 0));
-}
+export const listPublicNotesByUser = (userId) => listPublic("notes", where("owner_id", "==", userId));
+export const listPublicTestsByUser = (userId) => listPublic("tests", where("owner_id", "==", userId));
 
 /** Публичная строка лидерборда: только имя, фото и суммарные результаты. */
 export async function syncLeaderboardEntry() {

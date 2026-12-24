@@ -18,7 +18,7 @@ export default function PrePriTrainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === slug);
+  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "prepri"));
   const inputRef = useRef(null);
   const [tab, setTab] = useState("theory");
   const [input, setInput] = useState("");

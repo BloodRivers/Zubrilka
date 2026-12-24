@@ -192,7 +192,7 @@ export default function InformaticsTask16Trainer() {
         ) : current ? (
           <div className="inf2-split" style={{ padding: "20px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, marginTop: 12 }}>
             <div className="inf2-task">
-              <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Слуйчаная задача</div>
+              <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Случайная задача</div>
               <div style={{ margin: 0, padding: "12px 14px", borderRadius: 14, background: t.raised, color: t.text, fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                 {renderCondition(current.condition, t)}
                 <div style={{ fontWeight: 700, lineHeight: 1.5, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${t.border}` }}>{current.question}</div>

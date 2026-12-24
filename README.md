@@ -70,7 +70,7 @@ npm run build        # client/dist
 firebase deploy      # hosted по firebase.json (SPA-rewrite на index.html)
 ```
 
-PWA: `client/public/manifest.json` + `sw.js`, иконка `favicon.svg`. После деплоя:
+PWA: `client/public/manifest.json` + `sw.js`, иконка `favicon.png`. После деплоя:
 
 1. Баннер «Доступна новая версия» появляется при обновлении документа `app/release` (waiting service worker).
 2. Web Push: задать `VITE_FIREBASE_VAPID_KEY`, включить уведомления в настройках, затем `npm run notify-update` (нужны `serviceAccount.json` в корне и `firebase-admin`).

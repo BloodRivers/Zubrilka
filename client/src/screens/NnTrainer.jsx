@@ -19,7 +19,7 @@ export default function NnTrainer() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === slug);
+  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "n-nn"));
   const [tab, setTab] = useState("theory");
   const { current, verdict, streak, bestStreak, mistakes, done, remaining, wrongItems, next, start, grade } = useQuizQueue(
     NN_ITEMS,
