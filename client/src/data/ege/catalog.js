@@ -14,6 +14,7 @@ export const USE_TASK_GROUPS = [
   { task: "4", title: "Кодирование и условие Фано", ids: ["inf-task4"] },
   { task: "5", title: "Анализ алгоритмов", ids: ["inf-task5"] },
   { task: "7", title: "Кодирование информации", ids: ["inf-task7"] },
+  { task: "16", title: "Рекурсивные функции", ids: ["inf-task16"] },
   { task: "3", title: "Стили речи", ids: ["speech-styles"] },
   { task: "4", title: "Ударения", ids: ["stress"] },
   { task: "5", title: "Паронимы", ids: ["paronyms"] },

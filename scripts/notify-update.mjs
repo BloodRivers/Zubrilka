@@ -53,7 +53,7 @@ const users = await db.collection("users").where("push_enabled", "==", true).get
 const tokens = [];
 users.forEach((d) => {
   const t = d.data()?.fcm_token;
-  if (typeof t === "string" && t.length > 20) tokens.push(t);
+  if (typeof t === "string" && t.length > 20) tokens.push({ token: t, ref: d.ref });
 });
 
 if (!tokens.length) {
@@ -75,7 +75,7 @@ let ok = 0;
 let fail = 0;
 for (const batch of chunk(tokens, 400)) {
   const res = await messaging.sendEachForMulticast({
-    tokens: batch,
+    tokens: batch.map((entry) => entry.token),
     notification: {
       title: "Зубрилка",
       body: messageText,
@@ -100,6 +100,12 @@ for (const batch of chunk(tokens, 400)) {
   });
   ok += res.successCount;
   fail += res.failureCount;
+  // Мёртвые токены (PWA удалена) убираем из профиля.
+  await Promise.all(res.responses.map((r, i) =>
+    r.error?.code === "messaging/registration-token-not-registered"
+      ? batch[i].ref.update({ fcm_token: FieldValue.delete(), push_enabled: false })
+      : null
+  ));
 }
 
 console.log(`FCM: ok=${ok}, fail=${fail}, tokens=${tokens.length}`);

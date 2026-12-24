@@ -17,6 +17,7 @@ export const TRAINER_LIST = [
   { task: 4, id: "inf-task4", title: "Кодирование", sub: "Задание 4 ЕГЭ — кодовые слова и условие Фано", useSubject: "informatics" },
   { task: 5, id: "inf-task5", title: "Анализ алгоритмов", sub: "Задание 5 ЕГЭ — восстанови исходное число по алгоритму", useSubject: "informatics" },
   { task: 7, id: "inf-task7", title: "Кодирование информации", sub: "Задание 7 ЕГЭ — изображения, звук, параметры и передача данных", useSubject: "informatics" },
+  { task: 16, id: "inf-task16", title: "Рекурсивные функции", sub: "Задание 16 ЕГЭ — рекурсия, взаимные функции и большие значения n", useSubject: "informatics" },
   { task: 13, id: "math-equations", title: "Уравнения", sub: "Задание 13 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
   { task: 15, id: "math-inequalities", title: "Неравенства", sub: "Задание 15 ЕГЭ — реши на доске или пришли фото, ИИ проверит", useSubject: "math-profile" },
 ];

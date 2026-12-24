@@ -39,6 +39,15 @@ function repairJSONStringEscapes(json) {
   return out;
 }
 
+// `\nu`, `\frac`, `\times` в валидном JSON читаются как перевод строки, FF и таб.
+// JSON.parse не падает, формула портится молча. Удваиваем `\` внутри $...$.
+const LATEX_COMMAND = /\\+(?=(?:bar|begin|beta|big|bigg|binom|bot|boxed|bullet|forall|frac|nabla|ne|neg|neq|ni|nmid|not|notin|nu|rangle|rceil|rfloor|rho|right|rightarrow|tan|tanh|tau|text|textbf|tfrac|therefore|theta|tilde|times|to|top|triangle)(?![a-zA-Z]))/g;
+
+function escapeLatexCommands(json) {
+  return json.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]*\$/g, (formula) =>
+    formula.replace(LATEX_COMMAND, (slashes) => (slashes.length % 2 ? `${slashes}\\` : slashes)));
+}
+
 /** Текст от `индекса` до первой парной `}` — внешний объект, не вложенный. */
 function outermostObject(clean, index) {
   let depth = 0;
@@ -63,10 +72,10 @@ function outermostObject(clean, index) {
 }
 
 export function parseJSON(raw) {
-  const clean = String(raw).trim()
+  const clean = escapeLatexCommands(String(raw).trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
-    .trim();
+    .trim());
   if (!clean) throw new Error("AI вернул пустой ответ");
 
   // Только внешний объект и никогда вложенный блок. Раньше при битом верхнем

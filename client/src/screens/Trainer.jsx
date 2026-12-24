@@ -16,6 +16,7 @@ import InformaticsTask4Trainer from "./InformaticsTask4Trainer";
 import InformaticsTask2Trainer from "./InformaticsTask2Trainer";
 import InformaticsTask5Trainer from "./InformaticsTask5Trainer";
 import InformaticsTask7Trainer from "./InformaticsTask7Trainer";
+import InformaticsTask16Trainer from "./InformaticsTask16Trainer";
 import MathEquationsTrainer from "./MathEquationsTrainer";
 import MathInequalitiesTrainer from "./MathInequalitiesTrainer";
 import { TRAINER_LIST } from "../data/ege/trainers";
@@ -59,6 +60,7 @@ function TrainerView({ slug: slugProp }) {
   if (slug === "inf-task4") return <InformaticsTask4Trainer />;
   if (slug === "inf-task5") return <InformaticsTask5Trainer />;
   if (slug === "inf-task7") return <InformaticsTask7Trainer />;
+  if (slug === "inf-task16") return <InformaticsTask16Trainer />;
   if (slug === "math-equations") return <MathEquationsTrainer />;
   if (slug === "math-inequalities") return <MathInequalitiesTrainer />;
   return <StressTrainer />;

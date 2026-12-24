@@ -13,6 +13,7 @@ const BASE_WORDS = [
   ...KEYWORDS.split("|"),
   ...BUILTINS.split("|"),
   "match", "case", "self", "math", "itertools", "sqrt", "floor", "ceil",
+  "sys", "functools", "lru_cache", "fractions", "Fraction",
   "append", "extend", "split", "strip", "join", "replace", "startswith", "endswith",
   "keys", "values", "items", "lower", "upper", "count", "index", "sort",
 ];
@@ -35,7 +36,7 @@ const TOKEN_RE = new RegExp(
   ].join("|"),
   "g"
 );
-const GROUP_CLASS = [null, "comment", "string", "func", "number", "keyword", "builtin", "special", "builtin", "func", "op"];
+const GROUP_CLASS = [null, "comment", "string", "decorator", "number", "keyword", "builtin", "special", "builtin", "func", "op"];
 
 /** Разбивает код на токены { text, cls }. cls = null для обычного текста. Склейка text даёт исходный код. */
 export function tokenize(code) {

@@ -63,4 +63,13 @@ for (const counts of [...Object.values(TEST_SIZES), CONTROL_COUNTS]) {
 assert.equal(minimumQuestionCount(["multi"], TEST_SIZES.standard), 3);
 assert.equal(minimumQuestionCount(["single"], TEST_SIZES.standard), 6);
 
+// Без correct и с дублями вариантов вопрос отбрасывается.
+const bad = normalizeTestPayload({
+  questions: [
+    { kind: "single", q: "Без ответа", options: ["a", "b", "c", "d"] },
+    { kind: "multi", q: "Дубли", options: ["a", "a", "b", "c"], correct: [0, 1] },
+  ],
+}, ["single", "multi"]);
+assert.equal(bad.questions.length, 0);
+
 console.log("ok: test payload limits and stored tests");

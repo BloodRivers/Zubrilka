@@ -74,7 +74,7 @@ for (const code of [
 assert.deepEqual(classes("x = 5 # note"), ["op:=", "number:5", "comment:# note"]);
 assert.deepEqual(classes("def foo(a):"), ["keyword:def", "func:foo"]);
 assert.deepEqual(classes("class Foo(Base):"), ["keyword:class", "builtin:Foo"]);
-assert.deepEqual(classes("@cache"), ["func:@cache"]);
+assert.deepEqual(classes("@cache"), ["decorator:@cache"]);
 assert.deepEqual(classes("self.x"), ["special:self"]);
 assert.deepEqual(classes('f"a#b"'), ['string:f"a#b"']);
 assert.deepEqual(classes("0x1F + 1_000 + 2.5e3"), ["number:0x1F", "op:+", "number:1_000", "op:+", "number:2.5e3"]);

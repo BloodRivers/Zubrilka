@@ -10,7 +10,6 @@ import {
   doc,
   getCountFromServer,
   serverTimestamp,
-  writeBatch,
   runTransaction,
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
@@ -60,12 +59,13 @@ export async function deleteSubject(id) {
 
   const resultRefs = await ownResultsRefsForTests(testIds);
 
-  const batch = writeBatch(db);
-  batch.delete(doc(db, "subjects", id));
-  subjNotes.forEach((n) => batch.delete(doc(db, "notes", n.id)));
-  tests.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
-  await batchDelete(resultRefs);
+  // Предмет идёт последним: при обрыве связи удаление можно повторить.
+  await batchDelete([
+    ...resultRefs,
+    ...tests.map((d) => d.ref),
+    ...subjNotes.map((n) => doc(db, "notes", n.id)),
+    doc(db, "subjects", id),
+  ]);
   await Promise.all([
     removeReviewsForTests(testIds).catch(() => {}),
     syncLeaderboardEntry().catch(() => {}),
@@ -248,11 +248,7 @@ export async function deleteNote(id) {
   const testIds = tests.map((d) => d.id);
   const resultRefs = await ownResultsRefsForTests(testIds);
 
-  const batch = writeBatch(db);
-  batch.delete(doc(db, "notes", id));
-  tests.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
-  await batchDelete(resultRefs);
+  await batchDelete([...resultRefs, ...tests.map((d) => d.ref), doc(db, "notes", id)]);
   await Promise.all([
     removeReviewsForTests(testIds).catch(() => {}),
     syncLeaderboardEntry().catch(() => {}),
@@ -298,8 +294,7 @@ export async function updateTest(id, { title, public: isPublic }) {
 }
 
 export async function deleteTest(id) {
-  await deleteDoc(doc(db, "tests", id));
-  await batchDelete(await ownResultsRefsForTests([id]));
+  await batchDelete([...await ownResultsRefsForTests([id]), doc(db, "tests", id)]);
   await Promise.all([
     removeReviewsForTests([id]).catch(() => {}),
     syncLeaderboardEntry().catch(() => {}),
@@ -321,7 +316,8 @@ async function removeReviewsForTests(testIds) {
         changed = true;
       }
     }
-    if (changed) tx.set(ref, { reviews }, { merge: true });
+    // update заменяет поле целиком. set с merge оставил бы удалённые ключи.
+    if (changed) tx.update(ref, { reviews });
   });
 }
 

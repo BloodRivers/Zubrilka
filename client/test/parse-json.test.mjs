@@ -36,4 +36,9 @@ const NOT_JSON = '{"title": "Великобритания", "summary": [{"title"
 assert.throws(() => parseJSON(NOT_JSON), /невалидный JSON/, "не отдаём вложенный блок");
 assert.throws(() => parseJSON("[1,2,3]"), /невалидный JSON/, "массив — не наш контракт");
 
+// LaTeX-команды с одним `\` не превращаются в управляющие символы.
+const latex = parseJSON(String.raw`{"text":"$\nu + \frac{1}{2} \times \\beta$","plain":"a\nb"}`);
+assert.equal(latex.text, String.raw`$\nu + \frac{1}{2} \times \beta$`);
+assert.equal(latex.plain, "a\nb");
+
 console.log("parse-json ok");

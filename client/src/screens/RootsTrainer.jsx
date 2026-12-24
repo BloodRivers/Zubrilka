@@ -212,11 +212,7 @@ export default function RootsTrainer() {
               autoCapitalize="off"
               spellCheck={false}
               onKeyDown={onKey}
-              onChange={(e) => {
-                const v = e.target.value.slice(-1).toLowerCase();
-                setInput(v);
-                if (v && !locked && !verdict) submit();
-              }}
+              onChange={(e) => setInput(e.target.value.slice(-1).toLowerCase())}
               style={{
                 width: 82,
                 height: 64,

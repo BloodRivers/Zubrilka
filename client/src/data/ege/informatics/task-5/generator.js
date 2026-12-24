@@ -1,14 +1,140 @@
 const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const pick = (items) => items[randomInt(0, items.length - 1)];
 
-function toBase(n, base) {
-  if (n === 0) return "0";
-  let result = "";
-  while (n > 0) {
-    result = String(n % base) + result;
-    n = Math.floor(n / base);
+const bin = (n) => n.toString(2);
+const tern = (n) => n.toString(3);
+const digitSum = (s) => [...s].reduce((sum, d) => sum + Number(d), 0);
+// N перебирается до этой границы. Во всех правилах R >= N, поэтому ответы внутри неё.
+const LIMIT = 2000;
+
+// Типы из открытого банка ФИПИ. examples: два числа N для примера в условии.
+export const RULES = {
+  parity: [
+    {
+      base: 2,
+      steps: ["Если N чётное, слева и справа к записи дописывают по две единицы.", "Если N нечётное, справа дописывают два нуля, а слева одну единицу."],
+      apply: (n, s) => (n % 2 === 0 ? `11${s}11` : `1${s}00`),
+      examples: [13, 6],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, справа к записи дописывают два нуля, а слева единицу.", "Если N нечётное, справа дописывают сумму цифр записи в двоичном виде."],
+      apply: (n, s) => (n % 2 === 0 ? `1${s}00` : s + bin(digitSum(s))),
+      examples: [4, 13],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, справа к записи дописывают ноль, а слева единицу.", "Если N нечётное, слева и справа дописывают по две единицы."],
+      apply: (n, s) => (n % 2 === 0 ? `1${s}0` : `11${s}11`),
+      examples: [13, 6],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, слева к записи дописывают 10.", "Если N нечётное, слева дописывают 1, а справа 01."],
+      apply: (n, s) => (n % 2 === 0 ? `10${s}` : `1${s}01`),
+      examples: [4, 5],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, справа к записи дописывают 00.", "Если N нечётное, справа дописывают 11."],
+      apply: (n, s) => s + (n % 2 === 0 ? "00" : "11"),
+      examples: [9, 6],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, справа к записи дописывают 01.", "Если N нечётное, справа дописывают 10."],
+      apply: (n, s) => s + (n % 2 === 0 ? "01" : "10"),
+      examples: [4, 7],
+    },
+    {
+      base: 2,
+      steps: ["Если N чётное, справа к записи дописывают 10.", "Если N нечётное, справа дописывают 01."],
+      apply: (n, s) => s + (n % 2 === 0 ? "10" : "01"),
+      examples: [9, 12],
+    },
+  ],
+  digitSum: [
+    {
+      base: 2,
+      steps: ["Справа к записи дописывают остаток от деления суммы её цифр на 2.", "С новой записью ещё раз делают то же самое."],
+      apply: (n, s) => {
+        const first = s + (digitSum(s) % 2);
+        return first + (digitSum(first) % 2);
+      },
+      examples: [12, 7],
+    },
+  ],
+  divisible: [
+    {
+      base: 2,
+      steps: ["Если N делится на 3, к записи дописывают три её последние цифры.", "Иначе остаток от деления N на 3 умножают на 3, переводят в двоичную систему и дописывают справа."],
+      apply: (n, s) => s + (n % 3 === 0 ? s.slice(-3) : bin((n % 3) * 3)),
+      examples: [12, 4],
+    },
+  ],
+  replace: [
+    {
+      base: 2,
+      steps: ["Если сумма цифр записи чётная, справа дописывают 0, затем два левых разряда заменяют на 10.", "Если сумма цифр нечётная, справа дописывают 1, затем два левых разряда заменяют на 11."],
+      apply: (n, s) => (digitSum(s) % 2 === 0 ? `10${`${s}0`.slice(2)}` : `11${`${s}1`.slice(2)}`),
+      examples: [6, 4],
+    },
+  ],
+  ternary: [
+    {
+      base: 3,
+      steps: ["Если N делится на 3, к записи дописывают две её последние цифры.", "Иначе остаток от деления N на 3 умножают на 5, переводят в троичную систему и дописывают справа."],
+      apply: (n, s) => s + (n % 3 === 0 ? s.slice(-2) : tern((n % 3) * 5)),
+      examples: [11, 12],
+    },
+    {
+      base: 3,
+      steps: ["Если N делится на 3, к записи слева дописывают 1, а справа 02.", "Иначе остаток от деления N на 3 умножают на 5, переводят в троичную систему и дописывают справа."],
+      apply: (n, s) => (n % 3 === 0 ? `1${s}02` : s + tern((n % 3) * 5)),
+      examples: [11, 12],
+    },
+  ],
+};
+
+export const transform = (rule, n) => parseInt(rule.apply(n, n.toString(rule.base)), rule.base);
+
+const QUESTIONS = [
+  { find: "N", dir: "min", test: (r, x) => r > x, text: (x) => `Укажите минимальное число N, после обработки которого получается R, большее ${x}.` },
+  { find: "N", dir: "min", test: (r, x) => r >= x, text: (x) => `Укажите минимальное число N, после обработки которого получается R, не меньшее ${x}.` },
+  { find: "N", dir: "max", test: (r, x) => r < x, text: (x) => `Укажите максимальное число N, после обработки которого получается R, меньшее ${x}.` },
+  { find: "N", dir: "max", test: (r, x) => r <= x, text: (x) => `Укажите максимальное число N, после обработки которого получается R, не превышающее ${x}.` },
+  { find: "R", dir: "min", test: (r, x) => r > x, text: (x) => `Укажите минимальное число R, больше ${x}, которое может получиться в результате работы алгоритма.` },
+  { find: "R", dir: "max", test: (r, x) => r <= x, text: (x) => `Укажите максимальное число R, не превышающее ${x}, которое может получиться в результате работы алгоритма.` },
+];
+
+export function solve(rule, question, x) {
+  const found = [];
+  for (let n = 1; n <= LIMIT; n += 1) {
+    const r = transform(rule, n);
+    if (question.test(r, x)) found.push(question.find === "N" ? n : r);
   }
-  return result;
+  return question.dir === "min" ? Math.min(...found) : Math.max(...found);
+}
+
+function baseTask(rules) {
+  const rule = pick(rules);
+  const question = pick(QUESTIONS);
+  const target = transform(rule, randomInt(12, 120)) + randomInt(-3, 3);
+  const name = rule.base === 2 ? "двоичную" : "троичную";
+  const example = rule.examples
+    .map((n) => {
+      const r = transform(rule, n);
+      return `число ${n} (${n.toString(rule.base)}) превращается в ${r} (${r.toString(rule.base)})`;
+    })
+    .join(", а ");
+  return {
+    answer: solve(rule, question, target),
+    target,
+    intro: "На вход алгоритма подаётся натуральное число N. Алгоритм строит по нему новое число R так:",
+    steps: [`Строит ${name} запись числа N.`, ...rule.steps, "Переводит полученную запись в десятичную систему. Это число R."],
+    example: `Например, ${example}.`,
+    question: question.text(target),
+  };
 }
 
 function decimalProducts(n) {
@@ -17,113 +143,21 @@ function decimalProducts(n) {
   return Number(products.join(""));
 }
 
-const variants = [
-  () => {
-    const appendEven = pick(["0", "1", "10", "11"]);
-    const appendOdd = pick(["0", "1", "10", "11"]);
-    const transform = (n) => {
-      const binary = n.toString(2);
-      const result = binary + (n % 2 === 0 ? appendEven : appendOdd);
-      return parseInt(result, 2);
-    };
-    const source = randomInt(1, 200);
-    const result = transform(source);
-    const candidates = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => transform(n) === result);
-    const mode = pick(["min", "max"]);
-    const answer = mode === "min" ? Math.min(...candidates) : Math.max(...candidates);
-    return {
-      answer,
-      target: result,
-      intro: "На вход алгоритма подаётся натуральное число N. Алгоритм строит по нему новое число:",
-      steps: [`Переводит N в двоичную запись.`, `Если N чётное, справа дописывает «${appendEven}», иначе — «${appendOdd}».`, "Переводит полученную запись обратно в десятичную систему."],
-      example: `Для N = 6 алгоритм получает результат ${transform(6)}.`,
-      question: `Укажите ${mode === "min" ? "наименьшее" : "наибольшее"} N, при котором результат равен ${result}.`,
-      starter: `def transform(n):\n    binary = bin(n)[2:]\n    if n % 2 == 0:\n        binary += '${appendEven}'\n    else:\n        binary += '${appendOdd}'\n    return int(binary, 2)\n\nfor n in range(1, 201):\n    if transform(n) == TARGET:\n        print(n)`,
-    };
-  },
-  () => {
-    const evenSuffix = pick(["0", "00", "10", "11"]);
-    const oddSuffix = pick(["1", "01", "10"]);
-    const transform = (n) => {
-      const binary = n.toString(2);
-      return parseInt(binary + (binary.split("").reduce((sum, digit) => sum + Number(digit), 0) % 2 === 0 ? evenSuffix : oddSuffix), 2);
-    };
-    const source = randomInt(10, 180);
-    const result = transform(source);
-    const candidates = Array.from({ length: 200 }, (_, i) => i + 1).filter((n) => transform(n) === result);
-    const answer = Math.min(...candidates);
-    return {
-      answer,
-      target: result,
-      intro: "На вход алгоритма подаётся натуральное число N. Алгоритм строит по нему новое число:",
-      steps: ["Переводит N в двоичную запись и находит сумму её цифр.", `Если сумма чётная, справа дописывает «${evenSuffix}», иначе — «${oddSuffix}».`, "Переводит полученную запись обратно в десятичную систему."],
-      example: "Для N = 13 двоичная запись — 1101, сумма цифр — 3.",
-      question: `Укажите минимальное N, при котором результат равен ${result}.`,
-      starter: `def transform(n):\n    binary = bin(n)[2:]\n    digit_sum = sum(map(int, binary))\n    if digit_sum % 2 == 0:\n        binary += '${evenSuffix}'\n    else:\n        binary += '${oddSuffix}'\n    return int(binary, 2)\n\nfor n in range(1, 201):\n    if transform(n) == TARGET:\n        print(n)\n        break`,
-    };
-  },
-  () => {
-    const multiplier = randomInt(2, 8);
-    const suffix = pick(["0", "1", "10", "11"]);
-    const transform = (n) => {
-      const binary = n.toString(2);
-      if (n % 3 === 0) return parseInt(binary + suffix, 2);
-      return parseInt(binary + (n % 3 * multiplier).toString(2), 2);
-    };
-    const source = randomInt(10, 150);
-    const target = transform(source);
-    const limit = randomInt(150, 260);
-    const candidates = Array.from({ length: limit }, (_, i) => i + 1).filter((n) => transform(n) >= target);
-    const answer = Math.min(...candidates);
-    return {
-      answer,
-      target,
-      intro: "На вход алгоритма подаётся натуральное число N. Алгоритм строит по нему новое число:",
-      steps: ["Переводит N в двоичную запись.", `Если N делится на 3, справа дописывает «${suffix}».`, `Иначе умножает остаток от деления N на 3 на ${multiplier}, переводит результат в двоичную запись и дописывает справа.`, "Переводит полученную запись обратно в десятичную систему."],
-      example: `Например, при N = 10 остаток от деления на 3 равен 1; к двоичной записи дописывается запись числа ${multiplier}.`,
-      question: `Укажите минимальное N, для которого результат не меньше ${target}.`,
-      starter: `def transform(n):\n    binary = bin(n)[2:]\n    if n % 3 == 0:\n        binary += '${suffix}'\n    else:\n        binary += bin((n % 3) * ${multiplier})[2:]\n    return int(binary, 2)\n\nfor n in range(1, ${limit + 1}):\n    if transform(n) >= TARGET:\n        print(n)\n        break`,
-    };
-  },
-  () => {
-    const multiplier = randomInt(2, 7);
-    const suffix = pick(["0", "1", "2", "10", "12"]);
-    const transform = (n) => {
-      const ternary = toBase(n, 3);
-      if (n % 3 === 0) return parseInt(ternary + suffix, 3);
-      return parseInt(ternary + toBase((n % 3) * multiplier, 3), 3);
-    };
-    const source = randomInt(10, 100);
-    const target = transform(source);
-    const limit = randomInt(100, 180);
-    const candidates = Array.from({ length: limit }, (_, i) => i + 1).filter((n) => transform(n) >= target);
-    const answer = Math.min(...candidates);
-    return {
-      answer,
-      target,
-      intro: "На вход алгоритма подаётся натуральное число N. Алгоритм строит по нему новое число:",
-      steps: ["Переводит N в троичную запись.", `Если N делится на 3, справа дописывает «${suffix}».`, `Иначе умножает остаток от деления N на 3 на ${multiplier}, переводит результат в троичную запись и дописывает справа.`, "Переводит полученную запись обратно в десятичную систему."],
-      example: `Например, 11 в десятичной системе — это 102 в троичной.`,
-      question: `Укажите минимальное N, для которого результат не меньше ${target}.`,
-      starter: `def to_base3(n):\n    if n == 0:\n        return '0'\n    result = ''\n    while n > 0:\n        result = str(n % 3) + result\n        n //= 3\n    return result\n\ndef transform(n):\n    ternary = to_base3(n)\n    if n % 3 == 0:\n        ternary += '${suffix}'\n    else:\n        ternary += to_base3((n % 3) * ${multiplier})\n    return int(ternary, 3)\n\nfor n in range(1, ${limit + 1}):\n    if transform(n) >= TARGET:\n        print(n)\n        break`,
-    };
-  },
-  () => {
-    const source = randomInt(100, 999);
-    const target = decimalProducts(source);
-    const candidates = Array.from({ length: 900 }, (_, i) => i + 100).filter((n) => decimalProducts(n) === target);
-    const mode = pick(["min", "max"]);
-    return {
-      answer: mode === "min" ? Math.min(...candidates) : Math.max(...candidates),
-      target,
-      intro: "Автомат получает на вход трёхзначное число и строит по нему новое:",
-      steps: ["Перемножает первую и вторую цифры, а также вторую и третью цифры.", "Записывает полученные произведения подряд в порядке неубывания, без разделителей."],
-      example: "Для исходного числа 631 произведения равны 6 × 3 = 18 и 3 × 1 = 3. Результат — 318.",
-      question: `Укажите ${mode === "min" ? "наименьшее" : "наибольшее"} число, при обработке которого автомат выдаст ${target}.`,
-      starter: `def transform(n):\n    a = n // 100\n    b = n // 10 % 10\n    c = n % 10\n    first = a * b\n    second = b * c\n    first, second = sorted([first, second])\n    return int(str(first) + str(second))\n\nfor n in range(100, 1000):\n    if transform(n) == TARGET:\n        print(n)`,
-    };
-  },
-];
+function decimalTask() {
+  const target = decimalProducts(randomInt(100, 999));
+  const candidates = Array.from({ length: 900 }, (_, i) => i + 100).filter((n) => decimalProducts(n) === target);
+  const mode = pick(["min", "max"]);
+  return {
+    answer: mode === "min" ? Math.min(...candidates) : Math.max(...candidates),
+    target,
+    intro: "Автомат получает на вход трёхзначное число и строит по нему новое так:",
+    steps: ["Перемножает первую и вторую цифры, а также вторую и третью цифры.", "Записывает два произведения друг за другом в порядке неубывания, без разделителей."],
+    example: "Например, для числа 631 произведения равны 18 и 3. Результат: 318.",
+    question: `Укажите ${mode === "min" ? "наименьшее" : "наибольшее"} число, при обработке которого автомат выдаст ${target}.`,
+  };
+}
+
+const variants = [...Object.values(RULES).map((rules) => () => baseTask(rules)), decimalTask];
 
 export function generateTask5() {
   const task = pick(variants)();

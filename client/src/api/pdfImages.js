@@ -58,7 +58,10 @@ export async function pdfImagesFrom(bytes) {
         const name = list.argsArray[k]?.[0];
         if (!name || seen.has(name)) continue;
         seen.add(name);
-        const px = imagePixels(page.objs.get(name));
+        // Картинку, повторённую на нескольких страницах, pdf.js кладёт в commonObjs (id «g_…»).
+        const store = name.startsWith("g_") ? page.commonObjs : page.objs;
+        if (!store.has(name)) continue;
+        const px = imagePixels(store.get(name));
         if (!px || !worthKeeping(px.width, px.height)) continue;
         out.push({ name: `стр. ${i}`, ...px });
       }

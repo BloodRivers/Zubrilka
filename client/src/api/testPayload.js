@@ -109,6 +109,7 @@ function parseCorrectIndex(raw, options) {
     return raw;
   }
   const s = String(raw ?? "").trim();
+  if (!s) return -1; // Number("") === 0: без этого пустой ответ стал бы первым вариантом
   const asNum = Number(s);
   if (Number.isInteger(asNum) && asNum >= 0 && asNum < options.length) return asNum;
   const letter = s.toUpperCase();
@@ -166,8 +167,9 @@ export function normalizeQuestions(payload, modes = null, counts = DEFAULT_COUNT
     if (!q || options.length < OPTS_MIN) continue;
 
     if (/^вспомни пункт/i.test(q)) continue;
+    // Точные дубли ломают перемешивание (indexOf) и выбор ответа.
     const unique = new Set(options.map((o) => o.toLowerCase()));
-    if (unique.size < 3) continue;
+    if (unique.size < 3 || new Set(options).size < options.length) continue;
 
     let correct;
     if (kind === "multi") {

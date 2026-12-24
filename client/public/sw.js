@@ -42,34 +42,25 @@ self.addEventListener("fetch", (e) => {
     || e.request.mode === "navigate"
     || url.pathname === "/";
 
+  const network = fetch(e.request);
+  // waitUntil вызываем сразу: позже событие уже может быть закрыто.
+  e.waitUntil(
+    network
+      .then((res) => {
+        if (!res.ok) return undefined;
+        const copy = res.clone();
+        return caches.open(CACHE).then((c) => c.put(e.request, copy));
+      })
+      .catch(() => {})
+  );
+
   if (isAsset) {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
+    e.respondWith(network.catch(() => caches.match(e.request)));
     return;
   }
 
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const fetched = fetch(e.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetched;
-    })
+    caches.match(e.request).then((cached) => cached || network.catch(() => cached))
   );
 });
 

@@ -5,6 +5,14 @@ let pyodide = null;
 let stdout = "";
 let stderr = "";
 
+const MAX_OUTPUT = 100_000; // символов; иначе print в цикле съедает память вкладки
+
+function append(buffer, text) {
+  if (buffer.length > MAX_OUTPUT) return buffer;
+  const next = buffer + text + "\n";
+  return next.length > MAX_OUTPUT ? next.slice(0, MAX_OUTPUT) + "\n[вывод обрезан]" : next;
+}
+
 function post(msg) {
   self.postMessage(msg);
 }
@@ -13,8 +21,8 @@ async function init() {
   try {
     importScripts(CDN + "pyodide.js");
     pyodide = await loadPyodide({ indexURL: CDN });
-    pyodide.setStdout({ batched: (text) => (stdout += text + "\n") });
-    pyodide.setStderr({ batched: (text) => (stderr += text + "\n") });
+    pyodide.setStdout({ batched: (text) => (stdout = append(stdout, text)) });
+    pyodide.setStderr({ batched: (text) => (stderr = append(stderr, text)) });
     post({ type: "ready" });
   } catch (err) {
     post({ type: "init-error", message: String(err?.message || err) });

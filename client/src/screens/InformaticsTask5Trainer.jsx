@@ -82,7 +82,8 @@ export default function InformaticsTask5Trainer() {
 
   useEffect(() => {
     if (tab !== "train" || !current || done || verdict?.ok || !out.stdout || out.error) return;
-    const found = out.stdout.trim().split(/\s+/).pop()?.match(/\b\d{3}\b/);
+    // Берём последнее число из вывода, любой длины (поле вмещает 6 цифр).
+    const found = out.stdout.trim().match(/\b\d{1,6}$/);
     if (!found) return;
     const value = found[0]; setInput(value);
     if (Number(value) === current.answer) {
@@ -106,7 +107,6 @@ export default function InformaticsTask5Trainer() {
           </div>
           <div style={{ height: 1, background: t.border, margin: "18px 0 14px" }} />
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ color: t.sub, fontSize: 13, flex: "0 0 auto" }}>Ответ</span>
             <input ref={inputRef} value={input} maxLength={6} autoFocus inputMode="numeric" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }} onChange={(e) => { setInput(e.target.value.replace(/\D/g, "").slice(0, 6)); if (!verdict?.ok) setVerdict(null); }} disabled={verdict?.ok} style={{ flex: 1, minWidth: 0, height: 44, border: `1.5px solid ${verdict ? (verdict.ok ? t.success : t.danger) : t.border}`, borderRadius: 12, textAlign: "center", fontSize: 18, fontWeight: 700, letterSpacing: "0.14em", color: t.text, background: t.raised, fontFamily: MONO, boxSizing: "border-box" }} placeholder="Ответ" />
             <Button onClick={submit} disabled={!verdict?.ok && !input.length} style={{ width: "auto", flex: "0 0 auto", padding: "0 20px", height: 44, fontSize: 14 }}>{verdict?.ok ? "Дальше" : "Проверить"}</Button>
             <Button variant="dashed" onClick={randomTask} aria-label="Новое случайное задание" title="Новое случайное задание" style={{ width: "auto", flex: "0 0 auto", padding: "0 16px", height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><RefreshCw size={18} /></Button>

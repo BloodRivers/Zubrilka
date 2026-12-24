@@ -187,12 +187,13 @@ async function callPolza({
   name = "ai",
   jsonMode = false,
   signal,
+  skipReserve = false, // слот уже списан вызывающим (fallback из aiJSONStream)
 }) {
   const KEY = getApiKey();
   const MODEL = getModel();
   if (!KEY) throw new Error("Нет ключа Polza AI — вставь его в Настройках → Модель ИИ");
 
-  await reserveAiSlot();
+  if (!skipReserve) await reserveAiSlot();
   if (signal?.aborted) throw abortError();
 
   const localImgs = Array.isArray(imageDataUrl) ? imageDataUrl : imageDataUrl ? [imageDataUrl] : [];
@@ -421,7 +422,7 @@ export async function aiJSONStream({ system, prompt, onDelta, maxTokens, name = 
     // Стрим пошёл и упал — переспрашивать нельзя, ученик уже видит половину разбора.
     // А если не пришло ничего — обычный aiJSON повторит 3 раза сам (callPolza умеет retry).
     if (full) throw new Error(networkHint(err));
-    return aiJSON({ system, prompt, maxTokens, name });
+    return aiJSON({ system, prompt, maxTokens, name, skipReserve: true });
   }
 
   pushLog({ ts: Date.now(), name, model: MODEL, ok: true, out: full.slice(0, 1500) });

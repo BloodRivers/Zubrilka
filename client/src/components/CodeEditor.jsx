@@ -28,8 +28,8 @@ const KEYS = {
   brackets: "zubrilka:code-color-brackets",
 };
 const COLORS = {
-  dark: { keyword: "#C792EA", string: "#8BC98F", number: "#F0B37E", comment: "#6F6F6F", func: "#82AAFF", builtin: "#FFCB6B", op: "#89DDFF", special: "#F07178", bracket0: "#FFD700", bracket1: "#DA70D6", bracket2: "#4FC1FF", bracketErr: "#FF5370" },
-  light: { keyword: "#8B3FA8", string: "#2E7D32", number: "#B35C00", comment: "#8A8A8A", func: "#1565C0", builtin: "#8C5A00", op: "#00695C", special: "#C2185B", bracket0: "#B8860B", bracket1: "#A020A0", bracket2: "#0B6BCB", bracketErr: "#C62828" },
+  dark: { keyword: "#C792EA", string: "#8BC98F", number: "#F0B37E", comment: "#6F6F6F", func: "#82AAFF", builtin: "#FFCB6B", decorator: "#FF79C6", op: "#89DDFF", special: "#F07178", bracket0: "#FFD700", bracket1: "#DA70D6", bracket2: "#4FC1FF", bracketErr: "#FF5370" },
+  light: { keyword: "#8B3FA8", string: "#2E7D32", number: "#B35C00", comment: "#8A8A8A", func: "#1565C0", builtin: "#8C5A00", decorator: "#AD1457", op: "#00695C", special: "#C2185B", bracket0: "#B8860B", bracket1: "#A020A0", bracket2: "#0B6BCB", bracketErr: "#C62828" },
 };
 const BRACKET_CLASSES = new Set(["bracket0", "bracket1", "bracket2", "bracketErr"]);
 
@@ -52,9 +52,9 @@ const GUTTER_STYLE = { position: "absolute", left: -34, top: 0, width: 24, textA
 const ROW_HEIGHT = 29;
 const KEYWORDS = new Set("and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield match case".split(" "));
 const TYPES = new Set("bool dict float int list set str tuple bytes bytearray complex frozenset object type".split(" "));
-const BUILTINS = new Set("print range len enumerate zip sum min max sorted reversed abs round pow divmod all any map filter input open isinstance chr ord bin hex oct eval format iter next super id product permutations".split(" "));
+const BUILTINS = new Set("print range len enumerate zip sum min max sorted reversed abs round pow divmod all any map filter input open isinstance chr ord bin hex oct eval format iter next super id product permutations lru_cache Fraction".split(" "));
 const METHODS = new Set("append extend split strip join replace startswith endswith keys values items lower upper count index sort".split(" "));
-const MODULES = new Set("itertools math".split(" "));
+const MODULES = new Set("itertools math sys functools fractions".split(" "));
 
 function suggestionKind(name, value, tokens, query) {
   if (name.endsWith("=")) return { Icon: SlidersHorizontal, label: "Аргумент", color: "special" };
@@ -105,6 +105,31 @@ function renderTokens(tokens, colors) {
     ) : (
       tok.text
     )
+  );
+}
+
+function renderSuggestion(item, query, theme) {
+  const matched = new Set();
+  const candidate = item.toLowerCase();
+  let cursor = 0;
+  for (const char of query.toLowerCase()) {
+    const index = candidate.indexOf(char, cursor);
+    if (index === -1) return item;
+    matched.add(index);
+    cursor = index + char.length;
+  }
+
+  const matchStyle = {
+    color: theme === "dark" ? "#B8CCFF" : "#315F9E",
+    background: theme === "dark" ? "rgba(130,170,255,0.14)" : "rgba(21,101,192,0.08)",
+    borderRadius: 2,
+  };
+  return (
+    <span>
+      {item.split("").map((char, index) =>
+        matched.has(index) ? <span key={index} style={matchStyle}>{char}</span> : char
+      )}
+    </span>
   );
 }
 
@@ -707,7 +732,7 @@ export default function CodeEditor({ value, onChange, onRun, running = false, he
                   title={label}
                 >
                   <Icon size={13} aria-hidden="true" style={{ flex: "0 0 auto", color: colors[color] }} />
-                  {item}
+                  {renderSuggestion(item, query, theme)}
                 </button>
                 );
               })}
