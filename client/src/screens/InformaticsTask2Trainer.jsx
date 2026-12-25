@@ -1,22 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
 import { useTheme } from "../theme/ThemeContext";
 import { shuffle } from "../utils";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import TabFade from "../components/TabFade";
-import TheoryCard from "../components/TheoryCard";
-import CodeEditor, { CodeBlock } from "../components/CodeEditor";
-import usePython from "../hooks/usePython";
-import { TRAINER_LIST } from "../data/ege/trainers";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
+import useTaskTrainer from "../hooks/useTaskTrainer";
+import { AnswerRow, DesktopHint, MONO, PythonPanel, TaskCard, TaskTrainerShell } from "../components/TaskTrainer";
 import { BANK, THEORY } from "../data/ege/informatics/task-2";
 
-const TOTAL = BANK.length;
-const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const EMPTY_OUTPUT = {};
+const OPTIONS = {
+  makeQueue: () => shuffle(BANK),
+  isComplete: (input, task) => input.length === task.cols,
+  check: (input, task) => input === task.answer,
+  // Буквы из последней строки вывода.
+  parseOutput: (stdout, task) => {
+    const last = stdout.trim().split(/\r?\n/).filter(Boolean).pop() || "";
+    const letters = last.match(/[a-zA-Z]{2,5}/)?.[0].toLowerCase();
+    return letters?.length === task.cols ? letters : null;
+  },
+};
 
 function Formula({ item, t }) {
   return (
@@ -90,7 +88,7 @@ function TruthTable({ item, t }) {
                     borderRight: ci === row.length - 1 ? "none" : `1px solid ${t.border}`,
                   }}
                 >
-                  {cell === "" ? " " : cell}
+                  {cell === "" ? " " : cell}
                 </td>
               ))}
             </tr>
@@ -103,285 +101,45 @@ function TruthTable({ item, t }) {
 
 export default function InformaticsTask2Trainer() {
   const { t } = useTheme();
-  const navigate = useNavigate();
-  const { slug } = useParams();
-  const trainer = TRAINER_LIST.find((x) => x.id === (slug || "inf-task2"));
-  const py = usePython();
-  const queueRef = useRef([]);
-  const inputRef = useRef(null);
-  const [tab, setTab] = useState("theory");
-  const [current, setCurrent] = useState(null);
-  const [code, setCode] = useState("");
-  const [input, setInput] = useState("");
-  const [verdict, setVerdict] = useState(null);
-  const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
-  const [mistakes, setMistakes] = useState(0);
-  const [solved, setSolved] = useState(0);
-  const [done, setDone] = useState(false);
+  const trainer = useTaskTrainer(OPTIONS);
 
-  useEffect(() => {
-    setQuizActive(tab === "train" && !done);
-    return () => setQuizActive(false);
-  }, [tab, done]);
-
-  const focus = () => inputRef.current?.focus();
-
-  const resetAttempt = () => {
-    setVerdict(null);
-    setInput("");
-    setCode("");
-    py.reset();
-  };
-
-  const next = () => {
-    resetAttempt();
-    const q = queueRef.current;
-    if (!q.length) {
-      setCurrent(null);
-      setDone(true);
-      return;
-    }
-    setCurrent(q.shift());
-    focus();
-  };
-
-  const start = () => {
-    const q = shuffle(BANK);
-    queueRef.current = q;
-    setCurrent(q.shift());
-    setInput("");
-    setCode("");
-    setVerdict(null);
-    setStreak(0);
-    setBestStreak(0);
-    setMistakes(0);
-    setSolved(0);
-    setDone(false);
-    py.reset();
-    focus();
-  };
-
-  useEffect(() => {
-    start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (tab === "train" && current && !done) focus();
-  }, [tab, current, done]);
-
-  const submit = () => {
-    if (!current || done) return;
-    if (verdict?.ok) {
-      next();
-      return;
-    }
-    if (input.length !== current.cols) return;
-    if (input === current.answer) {
-      sfx.correct();
-      setStreak((s) => s + 1);
-      setBestStreak((b) => Math.max(b, streak + 1));
-      setSolved((s) => s + 1);
-      setVerdict({ ok: true });
-      return;
-    }
-    sfx.wrong();
-    setStreak(0);
-    setMistakes((m) => m + 1);
-    setVerdict({ ok: false });
-    inputRef.current?.select();
-  };
-
-  const onKey = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      submit();
-    }
-  };
-
-  const variables = current ? [...new Set(current.formulas.join(" ").match(/[a-z]/g))].sort() : [];
-  const runDisabled = py.running || py.status === "loading" || !code.trim();
-  const out = py.output || EMPTY_OUTPUT;
-  const noOutput = py.output && !out.error && !out.stdout && !out.stderr && !out.value;
-
-  useEffect(() => {
-    if (tab !== "train" || !current || done || verdict?.ok) return;
-    if (!out || out.error) return;
-    const s = (out.stdout || "").trim().replace(/\r\n/g, "\n").split("\n").filter(Boolean).pop() || "";
-    const m = s.match(/[a-zA-Z]{2,5}/);
-    if (!m) return;
-    const cand = m[0].toLowerCase();
-    if (cand.length === current.cols) {
-      setInput(cand);
-      if (cand === current.answer) {
-        sfx.correct();
-        setStreak((st) => st + 1);
-        setBestStreak((b) => Math.max(b, streak + 1));
-        setSolved((sv) => sv + 1);
-        setVerdict({ ok: true });
-      }
-    }
-  }, [out, tab, current, done, verdict?.ok, streak, bestStreak]);
-
-  const renderTop = () => (
-    <Segmented
-      value={tab}
-      onChange={setTab}
-      options={[
-        { v: "theory", label: "Теория" },
-        { v: "train", label: "Тренажёр" },
-      ]}
-    />
-  );
-
-  if (tab === "theory") {
-    return (
-      <div style={{ paddingTop: 4 }}>
-        {renderTop()}
-        <TabFade key="theory">
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
-          {THEORY.map((g) => (
-            <TheoryCard key={g.title} group={g}>{g.code && <CodeBlock code={g.code} />}</TheoryCard>
-          ))}
-        </div>
-        </TabFade>
-      </div>
-    );
-  }
-
-    return (
-    <div style={{ paddingTop: 4 }}>
-      {renderTop()}
-      <TabFade key="train">
-
-      {done ? (
-        <TrainerDone
-          mistakes={mistakes}
-          total={TOTAL}
-          secondLabel="Лучшая серия"
-          secondValue={bestStreak}
-          scoreLabel="заданий решено"
-          wrongItems={[]}
-          emptyMsg="Все задания банка решены верно."
-          onRetry={start}
-          onBack={trainer?.useSubject ? () => navigate(`/ege/${trainer.useSubject}`) : null}
-          backLabel="Вернуться к ЕГЭ"
-        />
-      ) : current ? (
-        <div className="inf2-split" style={{ padding: "20px 16px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.surface, marginTop: 12 }}>
-          <div className="inf2-task">
-          <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>
-            Случайная задача
-          </div>
-
-          <Formula item={current} t={t} />
-
-          <div style={{ background: t.raised, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
-            <div style={{ color: t.text, fontSize: 13, lineHeight: 1.5 }}>
-              Определи, какой переменной ({variables.join(", ")}) соответствует каждый столбец таблицы.
+  return (
+    <TaskTrainerShell trainer={trainer} theory={THEORY} total={BANK.length} emptyMsg="Все задания банка решены верно.">
+      {(task) => {
+        const variables = [...new Set(task.formulas.join(" ").match(/[a-z]/g))].sort();
+        const letters = (value) => value.toLowerCase().replace(/[^a-z]/g, "").slice(0, task.cols);
+        return (
+          <TaskCard className="inf2-split">
+            <div className="inf2-task">
+              <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Случайная задача</div>
+              <Formula item={task} t={t} />
+              <div style={{ background: t.raised, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
+                <div style={{ color: t.text, fontSize: 13, lineHeight: 1.5 }}>
+                  Определи, какой переменной ({variables.join(", ")}) соответствует каждый столбец таблицы.
+                </div>
+                <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.5, marginTop: 6 }}>
+                  Ответ — {task.cols} {task.cols >= 5 ? "букв" : "буквы"} подряд, в порядке столбцов слева направо, без пробелов.
+                  {task.labels?.some(Boolean) ? " Подписанные в шапке буквы менять нельзя." : ""}
+                </div>
+              </div>
+              {task.note && (
+                <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.5, textAlign: "center", marginBottom: 10 }}>{task.note}</div>
+              )}
+              <TruthTable item={task} t={t} />
+              <div style={{ height: 1, background: t.border, margin: "18px 0 14px" }} />
+              <AnswerRow
+                trainer={trainer}
+                sanitize={letters}
+                maxLength={task.cols}
+                placeholder={"?".repeat(task.cols)}
+                aria-label="Буквы переменных по порядку столбцов"
+              />
+              <DesktopHint>На компьютере в этом задании есть редактор кода Python — можно написать решение и проверить его прямо здесь.</DesktopHint>
             </div>
-            <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.5, marginTop: 6 }}>
-              Ответ — {current.cols} {current.cols >= 5 ? "букв" : "буквы"} подряд, в порядке столбцов слева направо, без пробелов.
-              {current.labels?.some(Boolean) ? " Подписанные в шапке буквы менять нельзя." : ""}
-            </div>
-          </div>
-
-          {current.note && (
-            <div style={{ color: t.sub, fontSize: 12, lineHeight: 1.5, textAlign: "center", marginBottom: 10 }}>
-              {current.note}
-            </div>
-          )}
-
-          <TruthTable item={current} t={t} />
-
-          <div style={{ height: 1, background: t.border, margin: "18px 0 14px" }} />
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ color: t.sub, fontSize: 13, flex: "0 0 auto" }}>Ответ</span>
-            <input
-              ref={inputRef}
-              value={input}
-              maxLength={current.cols}
-              autoFocus
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              aria-label="Буквы переменных по порядку столбцов"
-              onKeyDown={onKey}
-              onChange={(e) => {
-                setInput(e.target.value.toLowerCase().replace(/[^a-z]/g, "").slice(0, current.cols));
-                if (!verdict?.ok) setVerdict(null);
-              }}
-              disabled={verdict?.ok}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: 44,
-                border: `1.5px solid ${verdict ? (verdict.ok ? t.success : t.danger) : t.border}`,
-                borderRadius: 12,
-                textAlign: "center",
-                fontSize: 18,
-                fontWeight: 700,
-                letterSpacing: "0.14em",
-                outline: "none",
-                color: t.text,
-                background: t.raised,
-                fontFamily: MONO,
-                caretColor: t.text,
-                boxSizing: "border-box",
-              }}
-              placeholder={"?".repeat(current.cols)}
-            />
-            <Button
-              onClick={submit}
-              disabled={!verdict?.ok && input.length !== current.cols}
-              style={{ width: "auto", flex: "0 0 auto", padding: "0 20px", height: 44, fontSize: 14 }}
-            >
-              {verdict?.ok ? "Дальше" : "Проверить"}
-            </Button>
-          </div>
-
-          <div style={{ minHeight: 20, marginTop: 8, textAlign: "center" }}>
-            {verdict && (
-              <span className="swap" style={{ color: verdict.ok ? t.success : t.danger, fontSize: 13, fontWeight: 600 }}>
-                {verdict.ok ? "Верно." : "Неверно. Задача останется, пока не решишь."}
-              </span>
-            )}
-          </div>
-
-          <div className="inf2-desktop-hint" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.sub, fontSize: 12, lineHeight: 1.5 }}>
-            На компьютере в этом задании есть редактор кода Python — можно написать решение и проверить его прямо здесь.
-          </div>
-          </div>
-
-          <div className="inf2-work">
-            <CodeEditor
-              title="Python"
-              value={code}
-              onChange={setCode}
-              onRun={() => !runDisabled && py.run(code)}
-              running={py.running || py.status === "loading"}
-              height="100%"
-              outputError={!!out?.error}
-            >
-              {out?.stdout && <div style={{ color: t.text }}>{out.stdout}</div>}
-              {out?.stderr && <div style={{ color: t.sub }}>{out.stderr}</div>}
-              {out?.value && <div style={{ color: t.sub }}>→ {out.value}</div>}
-              {out?.error && <div style={{ color: t.danger }}>{out.error}</div>}
-              {noOutput && <div style={{ color: t.sub }}>Программа ничего не вывела. Добавь print(...)</div>}
-            </CodeEditor>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-              {py.status === "error" && <span style={{ color: t.danger, fontSize: 12 }}>{py.error}</span>}
-              {py.status === "loading" && <span style={{ color: t.sub, fontSize: 12 }}>первый запуск ~10–15 с</span>}
-            </div>
-
-
-          </div>
-        </div>
-      ) : null}
-      </TabFade>
-    </div>
+            <PythonPanel trainer={trainer} />
+          </TaskCard>
+        );
+      }}
+    </TaskTrainerShell>
   );
 }
