@@ -9,7 +9,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
-import { db } from "../../firebase";
+import { db } from "../firebase";
 import { uid } from "./core";
 
 /** Результат устного задания ЕГЭ (last write wins per task+variant). */

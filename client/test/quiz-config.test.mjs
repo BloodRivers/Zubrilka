@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DIFFICULTIES, MATCH_ROUND, MODE_OPTS, SCOPES, VARIANT_OPTIONS, sameSet, shuffleList } from "../src/quizConfig.js";
+import { DIFFICULTIES, MATCH_ROUND, MODE_OPTS, SCOPES, VARIANT_OPTIONS, sameSet, shuffleList } from "../src/features/quiz/quizConfig.js";
 
 assert.equal(MATCH_ROUND, 4);
 assert.deepEqual(VARIANT_OPTIONS.map((x) => x.v), [1, 2, 3, 4]);

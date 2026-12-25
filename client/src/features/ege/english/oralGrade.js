@@ -1,4 +1,4 @@
-import { aiJSON } from "./api/ai";
+import { aiJSON } from "../../../api/ai";
 
 export async function gradeOral(transcript, criteria, metrics = null) {
   const rules = [

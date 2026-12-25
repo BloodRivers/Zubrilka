@@ -2,20 +2,20 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { Bell, ChevronRight, Check, KeyRound, Heart, RefreshCw, Lock } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import Dropdown from "../components/Dropdown";
-import { auth } from "../firebase";
-import { AI_DAILY_LIMIT, MODEL_OPTIONS } from "../api/ai/config";
-import { getApiKey, setApiKey, getBalance, getModel, setModel, onApiKeyChange } from "../api/ai/settings";
-import { aiUsedToday } from "../api/ai/usage";
-import { updateUserProfile, getUserProfile } from "../api/firestore";
-import { enablePushNotifications } from "../api/push";
-import { sfx, setSfxEnabled, isSfxEnabled, onSfxChange } from "../sfx";
-import Switch from "../components/Switch";
-import { GhostInline } from "../components/Ghost";
-import { checkForAppUpdate } from "../swUpdate";
-import { useAlert } from "../components/Alert";
-import { getMathBoardAutosaveMode, MATH_BOARD_AUTOSAVE_OPTIONS, setMathBoardAutosaveMode } from "../mathBoardAutosave";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import Dropdown from "../../shared/components/Dropdown";
+import { auth } from "../../api/firebase";
+import { AI_DAILY_LIMIT, MODEL_OPTIONS } from "../../api/ai/config";
+import { getApiKey, setApiKey, getBalance, getModel, setModel, onApiKeyChange } from "../../api/ai/settings";
+import { aiUsedToday } from "../../api/ai/usage";
+import { updateUserProfile, getUserProfile } from "../../api/firestore";
+import { enablePushNotifications } from "../../api/push";
+import { sfx, setSfxEnabled, isSfxEnabled, onSfxChange } from "../../shared/sfx";
+import Switch from "../../shared/components/Switch";
+import { GhostInline } from "../../shared/components/Ghost";
+import { checkForAppUpdate } from "../../app/swUpdate";
+import { useAlert } from "../../shared/components/Alert";
+import { getMathBoardAutosaveMode, MATH_BOARD_AUTOSAVE_OPTIONS, setMathBoardAutosaveMode } from "../ege/math-profile/mathBoardAutosave";
 
 const NOTE_STYLE_OPTS = [
   { v: "headings", label: "Заголовки" },

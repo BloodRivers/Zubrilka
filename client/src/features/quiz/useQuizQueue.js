@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { shuffle } from "../utils";
-import { sfx } from "../sfx";
-import { repeatWrong } from "../utils/quizQueue.js";
+import { shuffle } from "../../shared/utils/common";
+import { sfx } from "../../shared/sfx";
+import { repeatWrong } from "./quizQueue.js";
 
 /** Общая очередь тренажёра: перемешивание, серия, ошибки и повтор слабых слов. */
 export default function useQuizQueue(items, wrongLabel) {

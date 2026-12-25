@@ -1,26 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { BookmarkPlus, Copy, Link, Pencil, Plus, Sparkles } from "lucide-react";
-import { auth } from "../firebase";
-import { useTheme } from "../theme/ThemeContext";
-import { useAlert } from "../components/Alert";
-import Accordion from "../components/Accordion";
-import Button from "../components/Button";
-import Modal from "../components/Modal";
-import FieldLabel from "../components/FieldLabel";
-import Segmented from "../components/Segmented";
-import SharedAuthorBar from "../components/AuthorBar";
-import MathText from "../components/MathText";
-import MarkdownText from "../components/MarkdownText";
-import SaveToSubjectModal from "../components/SaveToSubjectModal";
-import UseTextbook from "../components/UseTextbook";
-import TestEditModal from "../components/TestEditModal";
-import useLongPress from "../hooks/useLongPress";
-import { useAiQueue, Spinner } from "../aiQueue";
-import { GhostNote, useGhostHold } from "../components/Ghost";
-import { getNote, listSubjects, copyNoteToSubject, listTestsForNotes, updateNote, updateNoteSummary } from "../api/firestore";
-import { listPublicTestsForNote } from "../api/firestore/library";
-import { testSizeLabel, testDifficultyLabel, generateSummary, normalizeSummary } from "../api/backend";
+import { auth } from "../../api/firebase";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { useAlert } from "../../shared/components/Alert";
+import Accordion from "../../shared/components/Accordion";
+import Button from "../../shared/components/Button";
+import Modal from "../../shared/components/Modal";
+import FieldLabel from "../../shared/components/FieldLabel";
+import Segmented from "../../shared/components/Segmented";
+import SharedAuthorBar from "../../shared/components/AuthorBar";
+import MathText from "../../shared/components/MathText";
+import MarkdownText from "../../shared/components/MarkdownText";
+import SaveToSubjectModal from "../../shared/components/SaveToSubjectModal";
+import UseTextbook from "../../shared/components/UseTextbook";
+import TestEditModal from "../../shared/components/TestEditModal";
+import useLongPress from "../../shared/hooks/useLongPress";
+import { useAiQueue, Spinner } from "../../app/aiQueue";
+import { GhostNote, useGhostHold } from "../../shared/components/Ghost";
+import { getNote, listSubjects, copyNoteToSubject, listTestsForNotes, updateNote, updateNoteSummary } from "../../api/firestore";
+import { listPublicTestsForNote } from "../../api/firestore/library";
+import { testSizeLabel, testDifficultyLabel, generateSummary, normalizeSummary } from "../../api/backend";
 
 function testHasContent(t) {
   return (t?.questions?.length || 0) > 0

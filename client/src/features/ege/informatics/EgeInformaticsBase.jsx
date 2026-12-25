@@ -1,13 +1,13 @@
-// Общая разметка тренажёров информатики. Состояние — в hooks/useTaskTrainer.
+// Общая разметка тренажёров информатики. Состояние — в hooks/useEgeInformatics.
 import { RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import TrainerDone from "./TrainerDone";
-import Button from "./Button";
-import Segmented from "./Segmented";
-import TabFade from "./TabFade";
-import TheoryCard from "./TheoryCard";
-import CodeEditor, { CodeBlock } from "./CodeEditor";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import TabFade from "../../../shared/components/TabFade";
+import TheoryCard from "../shared/TheoryCard";
+import CodeEditor, { CodeBlock } from "../../../shared/components/CodeEditor";
 
 export const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
@@ -122,7 +122,7 @@ export function AnswerRow({ trainer, sanitize, onFresh, ...inputProps }) {
 export function DesktopHint({ children }) {
   const { t } = useTheme();
   return (
-    <div className="inf2-desktop-hint" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.sub, fontSize: 12, lineHeight: 1.5 }}>
+    <div className="code-task-hint" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.sub, fontSize: 12, lineHeight: 1.5 }}>
       {children}
     </div>
   );
@@ -138,7 +138,7 @@ export function PythonPanel({ trainer, transform = (code) => code, errorNote }) 
   const dim = { color: t.sub };
 
   return (
-    <div className="inf2-work">
+    <div className="code-task-editor">
       <CodeEditor
         title="Python"
         value={shown}

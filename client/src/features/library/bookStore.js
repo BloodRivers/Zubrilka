@@ -1,4 +1,4 @@
-import { createIdbStore } from "./utils/idb.js";
+import { createIdbStore } from "../../shared/utils/idb.js";
 
 const store = createIdbStore("zubrilka-books", "pdfs");
 

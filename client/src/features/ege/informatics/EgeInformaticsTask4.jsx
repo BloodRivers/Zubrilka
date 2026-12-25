@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import TabFade from "../components/TabFade";
-import TheoryCard from "../components/TheoryCard";
-import { THEORY, TASK4_KINDS, generateTask4 } from "../data/ege/informatics/task-4";
-import { setQuizActive } from "../nav";
-import { sfx } from "../sfx";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import TabFade from "../../../shared/components/TabFade";
+import TheoryCard from "../shared/TheoryCard";
+import { THEORY, TASK4_KINDS, generateTask4 } from "../../../data/ege/informatics/task-4";
+import { setQuizActive } from "../../../app/nav";
+import { sfx } from "../../../shared/sfx";
 
 const TITLES = { letter: "Кратчайший код одной буквы", sum: "Минимальная сумма длин кодов", word: "Кодирование слова", "fano-word": "Минимальное кодирование слова" };
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-export default function InformaticsTask4Trainer() {
+export default function EgeInformaticsTask4() {
   const { t } = useTheme();
   const [tab, setTab] = useState("theory");
   const [task, setTask] = useState(() => generateTask4());

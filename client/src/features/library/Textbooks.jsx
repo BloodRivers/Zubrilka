@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, Pencil, Plus, Upload } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { useAlert } from "../components/Alert";
-import Button from "../components/Button";
-import Modal from "../components/Modal";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { useAlert } from "../../shared/components/Alert";
+import Button from "../../shared/components/Button";
+import Modal from "../../shared/components/Modal";
 import {
   createTextbook,
   deleteTextbook,
   listTextbooks,
   updateTextbook,
-} from "../api/firestore";
-import { deleteBookPdf, getBookPdf, saveBookPdf } from "../bookStore";
-import { auth } from "../firebase";
-import { getCachedScreen, setCachedScreen } from "../screenCache";
-import { GhostBooks } from "../components/Ghost";
+} from "../../api/firestore";
+import { deleteBookPdf, getBookPdf, saveBookPdf } from "./bookStore";
+import { auth } from "../../api/firebase";
+import { getCachedScreen, setCachedScreen } from "../../app/screenCache";
+import { GhostBooks } from "../../shared/components/Ghost";
 
 export default function Textbooks({ subjectId }) {
   const { t } = useTheme();

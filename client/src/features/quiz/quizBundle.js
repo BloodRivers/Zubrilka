@@ -1,4 +1,4 @@
-import { normalizeStoredTest, writtenQuestionsOf } from "./api/backend";
+import { normalizeStoredTest, writtenQuestionsOf } from "../../api/backend";
 
 export function loadTestBundle(test) {
   return normalizeStoredTest(test);

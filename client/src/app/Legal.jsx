@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { auth } from "../firebase";
+import { useTheme } from "../shared/theme/ThemeContext";
+import { auth } from "../api/firebase";
 
 const TERMS = [
   {

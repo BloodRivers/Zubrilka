@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, List, X } from "lucide-react";
-import { useTheme } from "./theme/ThemeContext";
+import { useTheme } from "../shared/theme/ThemeContext";
 import { createAiQueue } from "./aiQueueStore";
 
 const AiQueueContext = createContext(null);

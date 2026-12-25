@@ -1,10 +1,10 @@
-import { CONJUNCTION_CATEGORIES, CONJUNCTION_NOTES } from "../data/ege/russian/task-1";
-import { Note, Section, Table, TheoryPage } from "../components/TheoryTable";
+import { CONJUNCTION_CATEGORIES, CONJUNCTION_NOTES } from "../../../data/ege/russian/task-1";
+import { Note, Section, Table, TheoryPage } from "../shared/TheoryTable";
 
 const catById = Object.fromEntries(CONJUNCTION_CATEGORIES.map((category) => [category.id, category]));
 const rows = (ids) => ids.map((id) => catById[id]).filter(Boolean);
 
-export default function ConjunctionsTheory() {
+export default function EgeRussianTask1ConjunctionsTheory() {
   return (
     <TheoryPage>
       <Section title="1) По строению">

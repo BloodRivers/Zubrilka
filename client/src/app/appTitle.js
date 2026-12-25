@@ -1,5 +1,5 @@
-import { USE_SUBJECTS } from "./data/ege/catalog.js";
-import { TRAINER_LIST } from "./data/ege/trainers.js";
+import { USE_SUBJECTS } from "../data/ege/catalog.js";
+import { TRAINER_LIST } from "../data/ege/trainers.js";
 
 export function titleFor(path) {
   if (path === "/") return "Главная";

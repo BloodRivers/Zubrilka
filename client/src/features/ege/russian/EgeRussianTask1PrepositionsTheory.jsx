@@ -1,5 +1,5 @@
-import { useTheme } from "../theme/ThemeContext";
-import { Section, Table, TheoryPage } from "../components/TheoryTable";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { Section, Table, TheoryPage } from "../shared/TheoryTable";
 
 const SIMPLE = ["без", "в", "до", "для", "за", "из", "к", "на", "над", "о", "от", "по", "под", "перед", "при", "про", "с", "у", "через"];
 
@@ -35,7 +35,7 @@ const BY_MEANING = [
   { title: "Источник информации", words: ["в соответствии с", "на основании", "на основе", "по", "согласно"] },
 ];
 
-export default function PrepositionsTheory() {
+export default function EgeRussianTask1PrepositionsTheory() {
   const { t } = useTheme();
 
   return (

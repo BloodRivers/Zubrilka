@@ -1,6 +1,6 @@
 import { Fragment, useMemo } from "react";
-import { katexHtml } from "../utils";
-import { badgeTheme, badgesLast } from "../badges";
+import { katexHtml } from "../utils/common";
+import { badgeTheme, badgesLast } from "../utils/badges";
 
 function parseInline(src) {
   const s = String(src || "");

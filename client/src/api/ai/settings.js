@@ -1,4 +1,4 @@
-import { auth } from "../../firebase";
+import { auth } from "../firebase";
 import { DEFAULT_MODEL, MODEL_OPTIONS } from "./config";
 
 const KEY_STORE = "zubrilka:polza:key";

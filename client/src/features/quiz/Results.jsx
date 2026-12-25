@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Check, X } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import Button from "../components/Button";
-import MathText from "../components/MathText";
-import MarkedAnswer from "../components/MarkedAnswer";
-import { peekReturnTo } from "../nav";
-import { sfx } from "../sfx";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import Button from "../../shared/components/Button";
+import MathText from "../../shared/components/MathText";
+import MarkedAnswer from "../../shared/components/MarkedAnswer";
+import { peekReturnTo } from "../../app/nav";
+import { sfx } from "../../shared/sfx";
 
 function joinMath(items) {
   const clean = items.filter(Boolean);

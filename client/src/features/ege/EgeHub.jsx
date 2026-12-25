@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import ListRow from "../components/ListRow";
-import Accordion from "../components/Accordion";
-import Segmented from "../components/Segmented";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import ListRow from "../../shared/components/ListRow";
+import Accordion from "../../shared/components/Accordion";
+import Segmented from "../../shared/components/Segmented";
 import { Brain } from "lucide-react";
-import { TRAINER_LIST, trainerPath } from "../data/ege/trainers";
-import { ORAL_TASK_ICONS, USE_SUBJECTS, USE_TASK_GROUPS, WRITTEN_TASK_ICONS } from "../data/ege/catalog";
-import { ORAL_TASKS } from "../useOral";
-import { WRITTEN_TASKS } from "../useWritten";
+import { TRAINER_LIST, trainerPath } from "../../data/ege/trainers";
+import { ORAL_TASK_ICONS, USE_SUBJECTS, USE_TASK_GROUPS, WRITTEN_TASK_ICONS } from "../../data/ege/catalog";
+import { ORAL_TASKS } from "./english/useOral";
+import { WRITTEN_TASKS } from "./english/useWritten";
 
-export default function UseHub() {
+export default function EgeHub() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

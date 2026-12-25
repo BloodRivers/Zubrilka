@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { ListChecks, Tag, ScanSearch, Keyboard, MessageSquareText, PenLine } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { trainerPath } from "../data/ege/trainers";
-import { shuffle } from "../utils";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import ListRow from "../components/ListRow";
-import Stat from "../components/Stat";
-import TabFade from "../components/TabFade";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { trainerPath } from "../../../data/ege/trainers";
+import { shuffle } from "../../../shared/utils/common";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import ListRow from "../../../shared/components/ListRow";
+import Stat from "../../../shared/components/Stat";
+import TabFade from "../../../shared/components/TabFade";
+import { sfx } from "../../../shared/sfx";
+import { setQuizActive } from "../../../app/nav";
 
 const norm = (s) => String(s || "").trim().toLowerCase().replace(/ё/g, "е").replace(/[?!.,;:]+$/g, "");
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -149,7 +149,7 @@ function catInline(id, catMap) {
 
 let SEQ = 1;
 
-export default function RanksTrainer({ level, categories, ambiguous = {}, categoryNames, slug, labels, notes = [], theory, descItems = [] }) {
+export default function EgeRussianTask1Base({ level, categories, ambiguous = {}, categoryNames, slug, labels, notes = [], theory, descItems = [] }) {
   const { t } = useTheme();
   const navigate = useNavigate();
   const catMap = Object.fromEntries(categories.map((category) => [category.id, category]));

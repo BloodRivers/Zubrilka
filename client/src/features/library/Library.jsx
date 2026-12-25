@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { GhostLibrary, useGhostHold } from "../components/Ghost";
-import Segmented from "../components/Segmented";
-import Avatar from "../components/Avatar";
-import ListRow from "../components/ListRow";
-import Modal from "../components/Modal";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { GhostLibrary, useGhostHold } from "../../shared/components/Ghost";
+import Segmented from "../../shared/components/Segmented";
+import Avatar from "../../shared/components/Avatar";
+import ListRow from "../../shared/components/ListRow";
+import Modal from "../../shared/components/Modal";
 import { Check, GraduationCap, SlidersHorizontal } from "lucide-react";
-import { listPublicNotes, listPublicTests } from "../api/firestore/library";
-import { testSizeLabel, testDifficultyLabel } from "../api/backend";
-import { setReturnTo } from "../nav";
-import { fuzzyScore } from "../fuzzy";
-import { USE_SUBJECT_ICONS, USE_SUBJECTS } from "../data/ege/catalog";
-import { getCachedScreen, setCachedScreen } from "../screenCache";
+import { listPublicNotes, listPublicTests } from "../../api/firestore/library";
+import { testSizeLabel, testDifficultyLabel } from "../../api/backend";
+import { setReturnTo } from "../../app/nav";
+import { fuzzyScore } from "../../shared/utils/fuzzy";
+import { USE_SUBJECT_ICONS, USE_SUBJECTS } from "../../data/ege/catalog";
+import { getCachedScreen, setCachedScreen } from "../../app/screenCache";
 
 function testModeChips(test) {
   const modes = Array.isArray(test?.modes) ? test.modes : [];

@@ -12,10 +12,10 @@ import {
   serverTimestamp,
   runTransaction,
 } from "firebase/firestore";
-import { db, auth } from "../firebase";
-import { nextReview, nextStreak } from "../progress";
-import { remapDoc, sanitizeProfileForExport, validateImport } from "../importData";
-import { exportMathBoards, importMathBoards } from "../mathBoardStore";
+import { db, auth } from "./firebase";
+import { nextReview, nextStreak } from "../features/quiz/progress";
+import { remapDoc, sanitizeProfileForExport, validateImport } from "../features/account/importData";
+import { exportMathBoards, importMathBoards } from "../features/ege/math-profile/mathBoardStore";
 import { batchDelete, meta, ownResultsRefsForTests, uid } from "./firestore/core";
 import { getUserProfile } from "./firestore/profile";
 import { syncLeaderboardEntry } from "./firestore/library";

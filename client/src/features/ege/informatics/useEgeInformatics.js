@@ -1,8 +1,8 @@
 // Общая логика тренажёров информатики: очередь, проверка, серия, автопроверка вывода Python.
 import { useEffect, useRef, useState } from "react";
-import usePython from "./usePython";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
+import usePython from "../../../shared/hooks/usePython";
+import { sfx } from "../../../shared/sfx";
+import { setQuizActive } from "../../../app/nav";
 
 /**
  * makeQueue() — список задач на раунд.
@@ -10,7 +10,7 @@ import { setQuizActive } from "../nav";
  * check(input, task) — верен ли ответ.
  * parseOutput(stdout, task) — ответ из вывода Python или null.
  */
-export default function useTaskTrainer({ makeQueue, isComplete, check, parseOutput }) {
+export default function useEgeInformatics({ makeQueue, isComplete, check, parseOutput }) {
   const py = usePython();
   const queueRef = useRef([]);
   const inputRef = useRef(null);

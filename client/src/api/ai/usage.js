@@ -1,4 +1,4 @@
-import { dayKey } from "../../progress";
+import { dayKey } from "../../features/quiz/progress";
 import { consumeAiQuota, fetchAiUsage } from "../firestore/aiQuota";
 import { AI_DAILY_LIMIT } from "./config";
 

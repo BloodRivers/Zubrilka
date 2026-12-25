@@ -1,14 +1,14 @@
-import LetterTrainer from "./LetterTrainer";
-import { PREPRI_ITEMS, PREPRI_THEORY } from "../data/ege/russian/task-10";
+import EgeRussianLetterBase from "./EgeRussianLetterBase";
+import { PREPRI_ITEMS, PREPRI_THEORY } from "../../../data/ege/russian/task-10";
 
 const NOTE = {
   title: "Главное правило",
   text: "ПРИ- — приближение, присоединение, неполнота, близость. ПРЕ- — очень или пере-. Сначала определи значение, потом пиши приставку.",
 };
 
-export default function PrePriTrainer() {
+export default function EgeRussianTask10() {
   return (
-    <LetterTrainer
+    <EgeRussianLetterBase
       id="prepri"
       items={PREPRI_ITEMS}
       theory={PREPRI_THEORY}

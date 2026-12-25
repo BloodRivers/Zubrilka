@@ -324,17 +324,17 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
   pointer-events: none;
 }
 
-/* Informatics task 2: LeetCode-style split on desktop only (mouse/keyboard input) */
-.inf2-split { display: flex; flex-direction: column; }
-.inf2-work { display: none; }
-.inf2-desktop-hint { display: block; }
+/* Тренажёры с кодом: условие и редактор Python. Редактор только на десктопе (мышь и клавиатура). */
+.code-task-split { display: flex; flex-direction: column; }
+.code-task-editor { display: none; }
+.code-task-hint { display: block; }
 @media (hover: hover) and (pointer: fine) {
-  .inf2-desktop-hint { display: none; }
-  .inf2-split { min-height: calc(100dvh - 160px); }
-  .inf2-work { display: flex; flex-direction: column; min-height: 0; margin-top: 16px; }
-  .inf2-task, .inf2-work { flex: 1 1 0; min-width: 0; min-height: 0; }
+  .code-task-hint { display: none; }
+  .code-task-split { min-height: calc(100dvh - 160px); }
+  .code-task-editor { display: flex; flex-direction: column; min-height: 0; margin-top: 16px; }
+  .code-task-condition, .code-task-editor { flex: 1 1 0; min-width: 0; min-height: 0; }
 }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
-  .inf2-split { flex-direction: row; align-items: stretch; gap: 28px; }
-  .inf2-work { margin-top: 0; }
+  .code-task-split { flex-direction: row; align-items: stretch; gap: 28px; }
+  .code-task-editor { margin-top: 0; }
 }

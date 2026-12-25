@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTheme } from "../theme/ThemeContext";
-import Button from "../components/Button";
-import Dropdown from "../components/Dropdown";
-import Segmented from "../components/Segmented";
-import TabFade from "../components/TabFade";
-import TheoryCard from "../components/TheoryCard";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
-import { THEORY, N, KINDS, VIEW, toPx, buildTable, degrees, mappings, generate, randomSeed } from "../data/ege/informatics/task-1";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import Button from "../../../shared/components/Button";
+import Dropdown from "../../../shared/components/Dropdown";
+import Segmented from "../../../shared/components/Segmented";
+import TabFade from "../../../shared/components/TabFade";
+import TheoryCard from "../shared/TheoryCard";
+import { sfx } from "../../../shared/sfx";
+import { setQuizActive } from "../../../app/nav";
+import { THEORY, N, KINDS, VIEW, toPx, buildTable, degrees, mappings, generate, randomSeed } from "../../../data/ege/informatics/task-1";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
@@ -173,7 +173,7 @@ function AdjTable({ table, t, counts, marks, stars, letters, labels, onLabel, lo
   );
 }
 
-export default function InformaticsTask1Trainer() {
+export default function EgeInformaticsTask1() {
   const { t } = useTheme();
   const inputRef = useRef(null);
   const seenRef = useRef(new Set());

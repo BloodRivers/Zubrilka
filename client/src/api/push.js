@@ -1,5 +1,5 @@
 import { getMessaging, getToken, onMessage, isSupported } from "firebase/messaging";
-import { app, auth } from "../firebase";
+import { app, auth } from "./firebase";
 import { saveFcmToken } from "./firestore";
 
 const fgListeners = new Set();

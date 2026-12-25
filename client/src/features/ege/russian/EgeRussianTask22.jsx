@@ -1,8 +1,8 @@
-import { useTheme } from "../theme/ThemeContext";
-import TheoryCard from "../components/TheoryCard";
-import { EXPRESSIVE_MEANS_THEORY } from "../data/ege/russian/task-22";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import TheoryCard from "../shared/TheoryCard";
+import { EXPRESSIVE_MEANS_THEORY } from "../../../data/ege/russian/task-22";
 
-export default function ExpressiveMeansTheory() {
+export default function EgeRussianTask22() {
   const { t } = useTheme();
 
   return (

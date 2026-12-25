@@ -1,6 +1,6 @@
 // Нечёткий поиск в Библиотеке: node client/test/fuzzy.test.mjs
 import assert from "node:assert/strict";
-import { fuzzyScore, fuzzyMatch } from "../src/fuzzy.js";
+import { fuzzyScore, fuzzyMatch } from "../src/shared/utils/fuzzy.js";
 
 // Пустой запрос пропускает всё
 assert.equal(fuzzyScore("Алгебра 10 класс", ""), 0);

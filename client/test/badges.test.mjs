@@ -1,6 +1,6 @@
 // Бейджи конспекта: node client/test/badges.test.mjs
 import assert from "node:assert/strict";
-import { badgeTheme, badgesLast } from "../src/badges.js";
+import { badgeTheme, badgesLast } from "../src/shared/utils/badges.js";
 
 assert.deepEqual(badgeTheme("важно"), ["dangerTint", "danger"]);
 assert.deepEqual(badgeTheme("Совет:"), ["successTint", "success"]);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { repeatWrong } from "../src/utils/quizQueue.js";
+import { repeatWrong } from "../src/features/quiz/quizQueue.js";
 
 for (const size of [0, 1, 8, 20]) {
   const queue = Array.from({ length: size }, (_, i) => `w${i}`);

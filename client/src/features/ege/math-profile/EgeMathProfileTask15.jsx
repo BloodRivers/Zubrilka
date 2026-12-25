@@ -1,6 +1,6 @@
-import MathSolutionTrainer from "./MathSolutionTrainer";
-import { MATH_INEQUALITIES_TASK } from "../data/ege/math-profile/task-15/config";
+import EgeMathProfileBase from "./EgeMathProfileBase";
+import { MATH_INEQUALITIES_TASK } from "../../../data/ege/math-profile/task-15/config";
 
-export default function MathInequalitiesTrainer() {
-  return <MathSolutionTrainer task={MATH_INEQUALITIES_TASK} />;
+export default function EgeMathProfileTask15() {
+  return <EgeMathProfileBase task={MATH_INEQUALITIES_TASK} />;
 }

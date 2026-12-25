@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import MarkdownText from "./MarkdownText";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import MarkdownText from "../../../shared/components/MarkdownText";
 
 /** Карточка теории с раскрытием: Markdown и произвольное содержимое внутрь. */
 export default function TheoryCard({ group, children }) {

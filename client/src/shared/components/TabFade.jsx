@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DURATION } from "../theme/theme";
-import { msSinceScreenEnter } from "../nav";
+import { msSinceScreenEnter } from "../../app/nav";
 
 // Плавная смена содержимого вкладки, как в задании 37.
 // Ставится под переключателем (Segmented) с key = id вкладки: при смене вкладки блок перемонтируется и появляется заново.

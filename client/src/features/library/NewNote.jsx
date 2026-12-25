@@ -2,22 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
 import { Plus, Check, FileText, FileType } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { useAlert } from "../components/Alert";
-import Button from "../components/Button";
-import Slider from "../components/Slider";
-import UseTextbook from "../components/UseTextbook";
-import Modal from "../components/Modal";
-import { plural } from "../utils";
-import { getBookPdf } from "../bookStore";
-import { parseTextbookLinks } from "../textbookPage";
-import { createNote } from "../api/firestore";
-import { ocrNotePhotos, ocrTextbookPages, structureNote, SUMMARY_SIZES } from "../api/backend";
-import { classifyAttachFile, extractPdfText, extractPdfPagesText, renderPdfPages, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../api/files";
-import { onAIStatus } from "../api/ai/diagnostics";
-import { aiUsedToday } from "../api/ai/usage";
-import { AI_DAILY_LIMIT } from "../api/ai/config";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { useAlert } from "../../shared/components/Alert";
+import Button from "../../shared/components/Button";
+import Slider from "../../shared/components/Slider";
+import UseTextbook from "../../shared/components/UseTextbook";
+import Modal from "../../shared/components/Modal";
+import { plural } from "../../shared/utils/common";
+import { getBookPdf } from "./bookStore";
+import { parseTextbookLinks } from "./textbookPage";
+import { createNote } from "../../api/firestore";
+import { ocrNotePhotos, ocrTextbookPages, structureNote, SUMMARY_SIZES } from "../../api/backend";
+import { classifyAttachFile, extractPdfText, extractPdfPagesText, renderPdfPages, extractTextFile, extractDocxText, extractLegacyDoc, extractAttachImages, capNoteImages, downscaleImageFile } from "../../api/files";
+import { onAIStatus } from "../../api/ai/diagnostics";
+import { aiUsedToday } from "../../api/ai/usage";
+import { AI_DAILY_LIMIT } from "../../api/ai/config";
 
 const WORK_PHRASES = [
   "Читаю между строк…",

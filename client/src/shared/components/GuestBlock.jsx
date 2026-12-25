@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
+import { auth } from "../../api/firebase";
 import { useTheme } from "../theme/ThemeContext";
 
 export default function GuestBlock() {

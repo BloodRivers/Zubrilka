@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildQuizOutcome } from "../src/quizOutcome.js";
+import { buildQuizOutcome } from "../src/features/quiz/quizOutcome.js";
 
 const fullBundle = {
   questions: [{ q: "1" }, { q: "2" }],

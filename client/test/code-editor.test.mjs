@@ -14,7 +14,7 @@ import {
   tokenize,
   tokenLines,
   wordBefore,
-} from "../src/codeEditorCore.js";
+} from "../src/shared/utils/codeEditorCore.js";
 
 const apply = (value, edit) => value.slice(0, edit.start) + edit.text + value.slice(edit.end);
 // "a|b" — курсор, "a[b]c" — выделение

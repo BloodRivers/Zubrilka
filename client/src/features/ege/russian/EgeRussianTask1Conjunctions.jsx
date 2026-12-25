@@ -1,6 +1,6 @@
-import RanksTrainer from "./RanksTrainer";
-import ConjunctionsTheory from "./ConjunctionsTheory";
-import { CONJUNCTION_AMBIGUOUS, CONJUNCTION_CATEGORIES, CONJUNCTION_CATEGORY_NAMES } from "../data/ege/russian/task-1";
+import EgeRussianTask1Base from "./EgeRussianTask1Base";
+import EgeRussianTask1ConjunctionsTheory from "./EgeRussianTask1ConjunctionsTheory";
+import { CONJUNCTION_AMBIGUOUS, CONJUNCTION_CATEGORIES, CONJUNCTION_CATEGORY_NAMES } from "../../../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "союзы",
@@ -14,6 +14,6 @@ const LABELS = {
   backTo: "/ege/russian",
 };
 
-export default function ConjunctionsTrainer({ level }) {
-  return <RanksTrainer level={level} categories={CONJUNCTION_CATEGORIES} ambiguous={CONJUNCTION_AMBIGUOUS} categoryNames={CONJUNCTION_CATEGORY_NAMES} slug="conjunctions" labels={LABELS} theory={<ConjunctionsTheory />} />;
+export default function EgeRussianTask1Conjunctions({ level }) {
+  return <EgeRussianTask1Base level={level} categories={CONJUNCTION_CATEGORIES} ambiguous={CONJUNCTION_AMBIGUOUS} categoryNames={CONJUNCTION_CATEGORY_NAMES} slug="conjunctions" labels={LABELS} theory={<EgeRussianTask1ConjunctionsTheory />} />;
 }

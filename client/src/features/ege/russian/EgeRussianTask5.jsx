@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/ege/trainers";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
-import { PARONYMS } from "../data/ege/russian/task-5";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Stat from "../../../shared/components/Stat";
+import { TRAINER_LIST } from "../../../data/ege/trainers";
+import { sfx } from "../../../shared/sfx";
+import { setQuizActive } from "../../../app/nav";
+import { PARONYMS } from "../../../data/ege/russian/task-5";
 
 const PARONYM_ITEMS = PARONYMS.map((x) => ({
   ...x,
@@ -18,7 +18,7 @@ const PARONYM_ITEMS = PARONYMS.map((x) => ({
 }));
 const TOTAL = PARONYM_ITEMS.length;
 
-export default function ParonymsTrainer() {
+export default function EgeRussianTask5() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

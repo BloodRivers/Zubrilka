@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { katexHtml } from "../utils";
+import { katexHtml } from "../utils/common";
 import { useTheme } from "../theme/ThemeContext";
 
 function splitMath(text) {

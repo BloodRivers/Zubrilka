@@ -4,9 +4,9 @@ import Dropdown from "./Dropdown";
 import FieldLabel from "./FieldLabel";
 import Switch from "./Switch";
 import { sfx } from "../sfx";
-import { plural } from "../utils";
-import { listTextbooks } from "../api/firestore";
-import { parseTextbookPages, textbookLink } from "../textbookPage";
+import { plural } from "../utils/common";
+import { listTextbooks } from "../../api/firestore";
+import { parseTextbookPages, textbookLink } from "../../features/library/textbookPage";
 
 /** Свитч в редакторе конспекта: выбрать учебник и добавить страницы в конспект. */
 export default function UseTextbook({ subjectId, onLinks }) {

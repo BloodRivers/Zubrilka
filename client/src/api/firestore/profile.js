@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
-import { db, auth } from "../../firebase";
+import { db, auth } from "../firebase";
 import { uid } from "./core";
 
 export async function createUserProfile({ name, email, photo_url }) {

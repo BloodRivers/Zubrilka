@@ -1,5 +1,5 @@
-import LetterTrainer from "./LetterTrainer";
-import { ROOT_ITEMS } from "../data/ege/russian/task-9";
+import EgeRussianLetterBase from "./EgeRussianLetterBase";
+import { ROOT_ITEMS } from "../../../data/ege/russian/task-9";
 
 const THEME_GROUPS = [
   { title: "Гар/гор, Клан/клон, Твар/твор", desc: "Под ударением пишется то, что слышится, без ударения — О.", words: ["загреть", "загар", "клоняться", "поклониться", "творить", "творец"], exceptions: ["пригарь", "кланяющийся", "поклон", "поклонение", "утварь"] },
@@ -35,9 +35,9 @@ const NOTE = {
   text: "Если гласная в корне проверяется ударением (лесной — лес) — это проверяемая, а если нет (аккуратный) — словарное слово, его нужно запомнить. В тренажёре есть и такие слова.",
 };
 
-export default function RootsTrainer() {
+export default function EgeRussianTask9() {
   return (
-    <LetterTrainer
+    <EgeRussianLetterBase
       id="roots"
       items={ROOT_ITEMS}
       theory={THEORY}

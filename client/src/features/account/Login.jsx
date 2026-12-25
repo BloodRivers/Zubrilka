@@ -8,13 +8,13 @@ import {
   signInAnonymously,
 } from "firebase/auth";
 import { Mail, Lock, User, Eye, EyeOff, UserX } from "lucide-react";
-import { auth } from "../firebase";
-import { createUserProfile } from "../api/firestore";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { useAlert } from "../components/Alert";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
+import { auth } from "../../api/firebase";
+import { createUserProfile } from "../../api/firestore";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { useAlert } from "../../shared/components/Alert";
+import Button from "../../shared/components/Button";
+import Segmented from "../../shared/components/Segmented";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

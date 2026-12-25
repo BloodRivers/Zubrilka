@@ -5,7 +5,7 @@ import {
   parseTextbookPages,
   textbookLink,
   textbookPage,
-} from "../src/textbookPage.js";
+} from "../src/features/library/textbookPage.js";
 
 assert.equal(textbookPage(null, 300), 1);
 assert.equal(textbookPage("12", 300), 12);

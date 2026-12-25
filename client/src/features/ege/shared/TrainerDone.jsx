@@ -1,5 +1,5 @@
-import { useTheme } from "../theme/ThemeContext";
-import Button from "./Button";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import Button from "../../../shared/components/Button";
 
 function Stat({ label, value, tint }) {
   const { t } = useTheme();

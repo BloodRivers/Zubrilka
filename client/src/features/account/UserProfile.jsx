@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { FileText, FlaskConical } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { plural } from "../utils";
-import Avatar from "../components/Avatar";
-import { Bone, useGhostHold } from "../components/Ghost";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { plural } from "../../shared/utils/common";
+import Avatar from "../../shared/components/Avatar";
+import { Bone, useGhostHold } from "../../shared/components/Ghost";
 import {
   listPublicNotesByUser,
   listPublicTestsByUser,
-} from "../api/firestore/library";
-import { setReturnTo } from "../nav";
+} from "../../api/firestore/library";
+import { setReturnTo } from "../../app/nav";
 
 export default function UserProfile() {
   const { userId } = useParams();

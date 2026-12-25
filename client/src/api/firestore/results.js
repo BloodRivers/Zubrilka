@@ -1,5 +1,5 @@
 import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
-import { db } from "../../firebase";
+import { db } from "../firebase";
 import { uid } from "./core";
 
 export async function listResults() {

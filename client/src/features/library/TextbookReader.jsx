@@ -3,13 +3,13 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { ChevronLeft, ChevronRight, Link2, Upload } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { useAlert } from "../components/Alert";
-import Button from "../components/Button";
-import { getTextbook } from "../api/firestore";
-import { getBookPdf, saveBookPdf } from "../bookStore";
-import { setScreenTitle } from "../nav";
-import { textbookPage } from "../textbookPage";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { useAlert } from "../../shared/components/Alert";
+import Button from "../../shared/components/Button";
+import { getTextbook } from "../../api/firestore";
+import { getBookPdf, saveBookPdf } from "./bookStore";
+import { setScreenTitle } from "../../app/nav";
+import { textbookPage } from "./textbookPage";
 
 GlobalWorkerOptions.workerSrc = pdfWorker;
 // Сканы учебников сжимаются в JBIG2 — без wasm pdf.js их не рисует.

@@ -1,8 +1,8 @@
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import useTaskTrainer from "../hooks/useTaskTrainer";
-import { AnswerRow, DesktopHint, MONO, PythonPanel, TaskCard, TaskTrainerShell } from "../components/TaskTrainer";
-import { THEORY, generateTask16, checkTask16 } from "../data/ege/informatics/task-16";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import useEgeInformatics from "./useEgeInformatics";
+import { AnswerRow, DesktopHint, MONO, PythonPanel, TaskCard, TaskTrainerShell } from "./EgeInformaticsBase";
+import { THEORY, generateTask16, checkTask16 } from "../../../data/ege/informatics/task-16";
 
 const TOTAL = 10;
 const INTEGER = /^-?\d+$/;
@@ -31,9 +31,9 @@ const renderCondition = (text, t) => {
   });
 };
 
-export default function InformaticsTask16Trainer() {
+export default function EgeInformaticsTask16() {
   const { t } = useTheme();
-  const trainer = useTaskTrainer(OPTIONS);
+  const trainer = useEgeInformatics(OPTIONS);
   const timeoutNote = (error) =>
     error.includes("Превышено время выполнения") && (
       <div style={{ color: t.sub, marginTop: 6 }}>
@@ -44,8 +44,8 @@ export default function InformaticsTask16Trainer() {
   return (
     <TaskTrainerShell trainer={trainer} theory={THEORY} total={TOTAL}>
       {(task) => (
-        <TaskCard className="inf2-split">
-          <div className="inf2-task">
+        <TaskCard className="code-task-split">
+          <div className="code-task-condition">
             <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Случайная задача</div>
             <div style={{ margin: 0, padding: "12px 14px", borderRadius: 14, background: t.raised, color: t.text, fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
               {renderCondition(task.condition, t)}

@@ -1,6 +1,6 @@
 // Черновики доски задания 13 — только на устройстве: штрихи могут быть тяжёлыми.
 // Отметки «решено» — крошечные, им хватает localStorage.
-import { createIdbStore } from "./utils/idb.js";
+import { createIdbStore } from "../../../shared/utils/idb.js";
 
 const store = createIdbStore("zubrilka-math", "boards");
 

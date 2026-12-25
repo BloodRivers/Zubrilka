@@ -1,5 +1,5 @@
 import { addDoc, collection, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
-import { db, auth } from "../../firebase";
+import { db, auth } from "../firebase";
 import { uid } from "./core";
 
 /** Спорная проверка задания 13: картинка, ответ модели и нажатие «Это не ошибка». */

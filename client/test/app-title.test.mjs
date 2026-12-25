@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { titleFor } from "../src/appTitle.js";
+import { titleFor } from "../src/app/appTitle.js";
 
 assert.equal(titleFor("/"), "Главная");
 assert.equal(titleFor("/login"), "");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { smoothStrokePoints } from "../src/utils/whiteboard.js";
+import { smoothStrokePoints } from "../src/shared/utils/whiteboard.js";
 
 const pts = [
   { x: 0, y: 0, w: 2 },

@@ -36,20 +36,20 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { useAlert } from "../components/Alert";
-import { plural } from "../utils";
-import ListRow from "../components/ListRow";
-import Button from "../components/Button";
-import Modal from "../components/Modal";
-import FieldLabel from "../components/FieldLabel";
-import { GhostList, useGhostHold } from "../components/Ghost";
-import { auth } from "../firebase";
-import { listSubjects, createSubject, updateSubject, deleteSubject, countNotes, getUserProfile } from "../api/firestore";
-import { dueReviews } from "../progress";
-import { CHANGELOG } from "../data/changelog";
-import { getCachedScreen, setCachedScreen } from "../screenCache";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { useAlert } from "../../shared/components/Alert";
+import { plural } from "../../shared/utils/common";
+import ListRow from "../../shared/components/ListRow";
+import Button from "../../shared/components/Button";
+import Modal from "../../shared/components/Modal";
+import FieldLabel from "../../shared/components/FieldLabel";
+import { GhostList, useGhostHold } from "../../shared/components/Ghost";
+import { auth } from "../../api/firebase";
+import { listSubjects, createSubject, updateSubject, deleteSubject, countNotes, getUserProfile } from "../../api/firestore";
+import { dueReviews } from "../quiz/progress";
+import { CHANGELOG } from "../../data/changelog";
+import { getCachedScreen, setCachedScreen } from "../../app/screenCache";
 
 const ICONS = {
   Book, FlaskConical, Calculator, Languages, Globe, Atom, Landmark, Palette, Music2, Dumbbell, TrendingUp, HeartPulse, MapPin,

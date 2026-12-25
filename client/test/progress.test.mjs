@@ -1,6 +1,6 @@
 // Расписание повторений и недельная статистика: node client/test/progress.test.mjs
 import assert from "node:assert/strict";
-import { addDays, averageResultsByTest, dayKey, dueReviews, isDue, nextReview, nextStreak, weeklyStats } from "../src/progress.js";
+import { addDays, averageResultsByTest, dayKey, dueReviews, isDue, nextReview, nextStreak, weeklyStats } from "../src/features/quiz/progress.js";
 
 const now = new Date(2026, 10, 24);
 

@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from "firebase/firestore";
-import { auth, db } from "../../firebase";
-import { averageResultsByTest } from "../../progress";
+import { auth, db } from "../firebase";
+import { averageResultsByTest } from "../../features/quiz/progress";
 import { uid } from "./core";
 import { getUserProfile } from "./profile";
 import { listResults } from "./results";

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import ListRow from "../components/ListRow";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import ListRow from "../../../shared/components/ListRow";
 import { Shuffle } from "lucide-react";
-import { oralTaskByNumber, pickRandomVariant } from "../useOral";
-import { listOralResults, loadOralDone } from "../oralResults";
-import { ORAL_TASK_ICONS } from "../data/ege/catalog";
+import { oralTaskByNumber, pickRandomVariant } from "./useOral";
+import { listOralResults, loadOralDone } from "./oralResults";
+import { ORAL_TASK_ICONS } from "../../../data/ege/catalog";
 
-export default function OralBank() {
+export default function EgeEnglishOralBank() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { task: taskNum } = useParams();

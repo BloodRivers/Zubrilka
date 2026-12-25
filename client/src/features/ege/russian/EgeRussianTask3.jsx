@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import Stat from "../components/Stat";
-import TabFade from "../components/TabFade";
-import { TRAINER_LIST } from "../data/ege/trainers";
-import useQuizQueue from "../hooks/useQuizQueue";
-import { setQuizActive } from "../nav";
-import { SPEECH_STYLES, SPEECH_STYLE_MAP, SPEECH_STYLE_NOTES, SPEECH_STYLE_QUESTIONS } from "../data/ege/russian/task-3";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import Stat from "../../../shared/components/Stat";
+import TabFade from "../../../shared/components/TabFade";
+import { TRAINER_LIST } from "../../../data/ege/trainers";
+import useQuizQueue from "../../quiz/useQuizQueue";
+import { setQuizActive } from "../../../app/nav";
+import { SPEECH_STYLES, SPEECH_STYLE_MAP, SPEECH_STYLE_NOTES, SPEECH_STYLE_QUESTIONS } from "../../../data/ege/russian/task-3";
 
 const TOTAL = SPEECH_STYLE_QUESTIONS.length;
 const STYLE_IDS = SPEECH_STYLES.map((style) => style.id);
 
-export default function SpeechStylesTrainer() {
+export default function EgeRussianTask3() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Star } from "lucide-react";
 import Modal from "./Modal";
 import { useTheme } from "../theme/ThemeContext";
-import { submitAnonymousFeedback } from "../api/firestore";
+import { submitAnonymousFeedback } from "../../api/firestore";
 
 export default function FeedbackPrompt({ onClose }) {
   const { t } = useTheme();

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { auth } from "../firebase";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { plural } from "../utils";
-import Loader from "../components/Loader";
-import Avatar from "../components/Avatar";
-import { listLeaderboard } from "../api/firestore/library";
+import { auth } from "../../api/firebase";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { plural } from "../../shared/utils/common";
+import Loader from "../../shared/components/Loader";
+import Avatar from "../../shared/components/Avatar";
+import { listLeaderboard } from "../../api/firestore/library";
 
 const MEDAL_COLORS = ["#E5B94E", "#A9A9B8", "#C68B4E"];
 

@@ -1,8 +1,8 @@
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import useTaskTrainer from "../hooks/useTaskTrainer";
-import { AnswerRow, DesktopHint, MONO, PythonPanel, TaskCard, TaskTrainerShell } from "../components/TaskTrainer";
-import { BANK, THEORY } from "../data/ege/informatics/task-2";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import useEgeInformatics from "./useEgeInformatics";
+import { AnswerRow, DesktopHint, MONO, PythonPanel, TaskCard, TaskTrainerShell } from "./EgeInformaticsBase";
+import { BANK, THEORY } from "../../../data/ege/informatics/task-2";
 
 const OPTIONS = {
   makeQueue: () => shuffle(BANK),
@@ -99,9 +99,9 @@ function TruthTable({ item, t }) {
   );
 }
 
-export default function InformaticsTask2Trainer() {
+export default function EgeInformaticsTask2() {
   const { t } = useTheme();
-  const trainer = useTaskTrainer(OPTIONS);
+  const trainer = useEgeInformatics(OPTIONS);
 
   return (
     <TaskTrainerShell trainer={trainer} theory={THEORY} total={BANK.length} emptyMsg="Все задания банка решены верно.">
@@ -109,8 +109,8 @@ export default function InformaticsTask2Trainer() {
         const variables = [...new Set(task.formulas.join(" ").match(/[a-z]/g))].sort();
         const letters = (value) => value.toLowerCase().replace(/[^a-z]/g, "").slice(0, task.cols);
         return (
-          <TaskCard className="inf2-split">
-            <div className="inf2-task">
+          <TaskCard className="code-task-split">
+            <div className="code-task-condition">
               <div style={{ color: t.sub, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Случайная задача</div>
               <Formula item={task} t={t} />
               <div style={{ background: t.raised, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>

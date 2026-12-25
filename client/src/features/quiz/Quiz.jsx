@@ -1,29 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { BookmarkPlus } from "lucide-react";
-import { auth } from "../firebase";
-import { useTheme } from "../theme/ThemeContext";
-import { useAlert } from "../components/Alert";
-import ProgressBar from "../components/ProgressBar";
-import AuthorBar from "../components/AuthorBar";
-import { GhostQuiz, useGhostHold } from "../components/Ghost";
-import Button from "../components/Button";
-import SaveToSubjectModal from "../components/SaveToSubjectModal";
+import { auth } from "../../api/firebase";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { useAlert } from "../../shared/components/Alert";
+import ProgressBar from "../../shared/components/ProgressBar";
+import AuthorBar from "../../shared/components/AuthorBar";
+import { GhostQuiz, useGhostHold } from "../../shared/components/Ghost";
+import Button from "../../shared/components/Button";
+import SaveToSubjectModal from "../../shared/components/SaveToSubjectModal";
 import {
   getNote, getTest, listNotes, getSubject, listResults, saveTest, saveTestResult, listTestsForNotes,
   listSubjects, copyTestToSubject, deleteTest,
-} from "../api/firestore";
-import { generateTest, writtenQuestionsOf } from "../api/backend";
-import { gradeWritten, parseWrittenBatch } from "../api/backend/written";
-import { useAiQueue } from "../aiQueue";
-import { sfx } from "../sfx";
-import { setQuizActive, setScreenTitle } from "../nav";
-import { clearDraft, readDraft, writeDraft } from "../quizDraft";
-import { buildQuizOutcome } from "../quizOutcome";
-import { MatchScreen, QuizChoiceScreen, QuizletScreen, WrittenScreen } from "../components/QuizPlayScreens";
-import { CONTROL_MODES, MATCH_ROUND, sameSet, shuffleList } from "../quizConfig";
-import { bundleFromVariant, loadTestBundle, testHasContent } from "../quizBundle";
-import { QuizNewTestScreen, QuizNoTestScreen, QuizPickTestScreen, QuizPickVariantScreen } from "../components/QuizSetupScreens";
+} from "../../api/firestore";
+import { generateTest, writtenQuestionsOf } from "../../api/backend";
+import { gradeWritten, parseWrittenBatch } from "../../api/backend/written";
+import { useAiQueue } from "../../app/aiQueue";
+import { sfx } from "../../shared/sfx";
+import { setQuizActive, setScreenTitle } from "../../app/nav";
+import { clearDraft, readDraft, writeDraft } from "./quizDraft";
+import { buildQuizOutcome } from "./quizOutcome";
+import { MatchScreen, QuizChoiceScreen, QuizletScreen, WrittenScreen } from "./QuizPlayScreens";
+import { CONTROL_MODES, MATCH_ROUND, sameSet, shuffleList } from "./quizConfig";
+import { bundleFromVariant, loadTestBundle, testHasContent } from "./quizBundle";
+import { QuizNewTestScreen, QuizNoTestScreen, QuizPickTestScreen, QuizPickVariantScreen } from "./QuizSetupScreens";
 
 export default function Quiz() {
   const { noteId, testId, mode, subjectId } = useParams();

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { oralTaskByNumber } from "../useOral";
-import { setScreenTitle, setQuizActive } from "../nav";
-import MicVisualizer from "../components/MicVisualizer";
-import { useAlert } from "../components/Alert";
-import { transcribeRecording } from "../api/ai/speech";
-import { gradeOral } from "../oralGrade";
-import { computeMetrics } from "../oralMetrics";
-import { saveOralResult, addOralDone } from "../oralResults";
-import { saveAudio, getAudio } from "../audioStore";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { oralTaskByNumber } from "./useOral";
+import { setScreenTitle, setQuizActive } from "../../../app/nav";
+import MicVisualizer from "../../../shared/components/MicVisualizer";
+import { useAlert } from "../../../shared/components/Alert";
+import { transcribeRecording } from "../../../api/ai/speech";
+import { gradeOral } from "./oralGrade";
+import { computeMetrics } from "./oralMetrics";
+import { saveOralResult, addOralDone } from "./oralResults";
+import { saveAudio, getAudio } from "./audioStore";
 import { Square, SkipForward } from "lucide-react";
 
 const mmss = (s) => {
@@ -74,7 +74,7 @@ const blobToDataURL = (blob) =>
     fr.readAsDataURL(blob);
   });
 
-export default function OralTask() {
+export default function EgeEnglishOralTask() {
   const { t, theme } = useTheme();
   const navigate = useNavigate();
   const { task: taskNum, variant: vId } = useParams();

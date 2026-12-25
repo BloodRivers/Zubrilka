@@ -1,7 +1,7 @@
 import { BookOpen, Library, Settings2, User } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { auth } from "../firebase";
-import { TAB_ROOTS, tabOf, resumeTab } from "../nav";
+import { auth } from "../../api/firebase";
+import { TAB_ROOTS, tabOf, resumeTab } from "../../app/nav";
 import Segmented from "./Segmented";
 
 const FULL_TAB_META = [

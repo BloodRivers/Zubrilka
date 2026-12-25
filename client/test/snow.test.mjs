@@ -1,6 +1,6 @@
 // Снег скрыт на страницах конспектов, тестов, тренажёров и теории ЕГЭ: node client/test/snow.test.mjs
 import assert from "node:assert/strict";
-import { showSnowOn } from "../src/snow.js";
+import { showSnowOn } from "../src/shared/snow.js";
 
 const hidden = [
   "/note/abc",

@@ -4,9 +4,9 @@ import { RefreshCw } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { useTheme } from "../theme/ThemeContext";
 import { EASE } from "../theme/theme";
-import { db } from "../firebase";
-import { applyAppUpdate, onAppUpdateAvailable } from "../swUpdate";
-import { onForegroundUpdateMessage } from "../api/push";
+import { db } from "../../api/firebase";
+import { applyAppUpdate, onAppUpdateAvailable } from "../../app/swUpdate";
+import { onForegroundUpdateMessage } from "../../api/push";
 
 const SEEN_KEY = "zubrilka:seen_release";
 

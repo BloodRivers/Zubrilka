@@ -1,5 +1,5 @@
-import RanksTrainer from "./RanksTrainer";
-import { PARTICLE_AMBIGUOUS, PARTICLE_CATEGORIES, PARTICLE_CATEGORY_NAMES } from "../data/ege/russian/task-1";
+import EgeRussianTask1Base from "./EgeRussianTask1Base";
+import { PARTICLE_AMBIGUOUS, PARTICLE_CATEGORIES, PARTICLE_CATEGORY_NAMES } from "../../../data/ege/russian/task-1";
 
 const LABELS = {
   plural: "частицы",
@@ -10,6 +10,6 @@ const LABELS = {
   backTo: "/ege/russian",
 };
 
-export default function ParticlesTrainer({ level }) {
-  return <RanksTrainer level={level} categories={PARTICLE_CATEGORIES} ambiguous={PARTICLE_AMBIGUOUS} categoryNames={PARTICLE_CATEGORY_NAMES} slug="particles" labels={LABELS} />;
+export default function EgeRussianTask1Particles({ level }) {
+  return <EgeRussianTask1Base level={level} categories={PARTICLE_CATEGORIES} ambiguous={PARTICLE_AMBIGUOUS} categoryNames={PARTICLE_CATEGORY_NAMES} slug="particles" labels={LABELS} />;
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useTheme } from "../theme/ThemeContext";
-import Accordion from "../components/Accordion";
+import { useTheme } from "../shared/theme/ThemeContext";
+import Accordion from "../shared/components/Accordion";
 import { CHANGELOG } from "../data/changelog";
 
 export default function Changelog() {

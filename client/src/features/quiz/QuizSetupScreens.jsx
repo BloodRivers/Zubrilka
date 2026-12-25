@@ -1,13 +1,13 @@
 import { Check } from "lucide-react";
-import Button from "./Button";
-import Segmented from "./Segmented";
-import Dropdown from "./Dropdown";
-import { Spinner } from "../aiQueue";
-import { aiUsedToday } from "../api/ai/usage";
-import { AI_DAILY_LIMIT } from "../api/ai/config";
-import { CONTROL_COUNTS, TEST_SIZES, writtenQuestionsOf } from "../api/testPayload";
-import { DIFFICULTIES, MODE_OPTS, SCOPES, VARIANT_OPTIONS } from "../quizConfig";
-import { loadTestBundle } from "../quizBundle";
+import Button from "../../shared/components/Button";
+import Segmented from "../../shared/components/Segmented";
+import Dropdown from "../../shared/components/Dropdown";
+import { Spinner } from "../../app/aiQueue";
+import { aiUsedToday } from "../../api/ai/usage";
+import { AI_DAILY_LIMIT } from "../../api/ai/config";
+import { CONTROL_COUNTS, TEST_SIZES, writtenQuestionsOf } from "../../api/testPayload";
+import { DIFFICULTIES, MODE_OPTS, SCOPES, VARIANT_OPTIONS } from "./quizConfig";
+import { loadTestBundle } from "./quizBundle";
 
 export function QuizNoTestScreen({ t, onGo }) {
   return (

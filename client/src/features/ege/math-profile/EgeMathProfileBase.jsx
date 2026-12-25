@@ -29,30 +29,30 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE, DURATION } from "../theme/theme";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import TabFade from "../components/TabFade";
-import Slider from "../components/Slider";
-import TheoryCard from "../components/TheoryCard";
-import MathText from "../components/MathText";
-import MathCheckingStatus from "../components/MathCheckingStatus";
-import MarkdownText from "../components/MarkdownText";
-import Modal from "../components/Modal";
-import { useAlert } from "../components/Alert";
-import Switch from "../components/Switch";
-import Whiteboard, { ERASER_RATIO } from "../components/Whiteboard";
-import { setScreenBack, setScreenTitle } from "../nav";
-import { checkEquationSolution } from "../api/mathCheck";
-import { getMathSolvedCloud, saveMathCheckReport, saveMathSolvedCloud } from "../api/firestore/mathProgress";
-import { aiRemainingToday } from "../api/ai/usage";
-import { getApiKey, onApiKeyChange } from "../api/ai/settings";
-import { downscaleImageFile, scaledImageDataUrl } from "../api/files";
-import { fuzzyScore } from "../fuzzy";
-import { auth } from "../firebase";
-import { getMathBoard, listMathBoardAttempts, loadMathSolved, saveMathBoard, saveMathSolved } from "../mathBoardStore";
-import { getMathBoardAutosaveMode } from "../mathBoardAutosave";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { EASE, DURATION } from "../../../shared/theme/theme";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import TabFade from "../../../shared/components/TabFade";
+import Slider from "../../../shared/components/Slider";
+import TheoryCard from "../shared/TheoryCard";
+import MathText from "../../../shared/components/MathText";
+import MathCheckingStatus from "../../../shared/components/MathCheckingStatus";
+import MarkdownText from "../../../shared/components/MarkdownText";
+import Modal from "../../../shared/components/Modal";
+import { useAlert } from "../../../shared/components/Alert";
+import Switch from "../../../shared/components/Switch";
+import Whiteboard, { ERASER_RATIO } from "../../../shared/components/Whiteboard";
+import { setScreenBack, setScreenTitle } from "../../../app/nav";
+import { checkEquationSolution } from "../../../api/mathCheck";
+import { getMathSolvedCloud, saveMathCheckReport, saveMathSolvedCloud } from "../../../api/firestore/mathProgress";
+import { aiRemainingToday } from "../../../api/ai/usage";
+import { getApiKey, onApiKeyChange } from "../../../api/ai/settings";
+import { downscaleImageFile, scaledImageDataUrl } from "../../../api/files";
+import { fuzzyScore } from "../../../shared/utils/fuzzy";
+import { auth } from "../../../api/firebase";
+import { getMathBoard, listMathBoardAttempts, loadMathSolved, saveMathBoard, saveMathSolved } from "./mathBoardStore";
+import { getMathBoardAutosaveMode } from "./mathBoardAutosave";
 
 const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 const buildBank = (task) => task.bank.filter((x) => x[task.itemField] && x[task.itemField].trim());
@@ -414,7 +414,7 @@ function BrutalMarker({ theme, style = {} }) {
   );
 }
 
-export default function MathSolutionTrainer({ task }) {
+export default function EgeMathProfileBase({ task }) {
   const { t, theme } = useTheme();
   const { alert } = useAlert();
   const navigate = useNavigate();

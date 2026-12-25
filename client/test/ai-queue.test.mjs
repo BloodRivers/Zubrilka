@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createAiQueue } from "../src/aiQueueStore.js";
+import { createAiQueue } from "../src/app/aiQueueStore.js";
 
 const tick = () => new Promise((r) => setImmediate(r));
 const seen = [];

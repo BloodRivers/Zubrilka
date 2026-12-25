@@ -1,6 +1,6 @@
 // Общие блоки экранов теории (разряды союзов, предлогов и других частей речи).
 // Новый экран теории собирается из TheoryPage, Section, Table и Note без копий стилей.
-import { useTheme } from "../theme/ThemeContext";
+import { useTheme } from "../../../shared/theme/ThemeContext";
 
 const tableStyle = (t) => ({
   width: "100%",

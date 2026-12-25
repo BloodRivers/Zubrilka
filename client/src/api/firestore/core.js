@@ -1,5 +1,5 @@
 import { collection, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
-import { db, auth } from "../../firebase";
+import { db, auth } from "../firebase";
 
 export const uid = () => {
   const user = auth.currentUser?.uid;

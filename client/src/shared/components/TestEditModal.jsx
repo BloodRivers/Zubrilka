@@ -5,8 +5,8 @@ import Button from "./Button";
 import Modal from "./Modal";
 import FieldLabel from "./FieldLabel";
 import Switch from "./Switch";
-import { setTestPublic, updateTest, getTest, deleteTest } from "../api/firestore";
-import { auth } from "../firebase";
+import { setTestPublic, updateTest, getTest, deleteTest } from "../../api/firestore";
+import { auth } from "../../api/firebase";
 
 /**
  * Модалка теста: публикация в библиотеке и удаление.

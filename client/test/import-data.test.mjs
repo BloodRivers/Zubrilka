@@ -1,6 +1,6 @@
 // Импорт выгрузки: node client/test/import-data.test.mjs
 import assert from "node:assert/strict";
-import { remapDoc, sanitizeProfileForExport, validateImport } from "../src/importData.js";
+import { remapDoc, sanitizeProfileForExport, validateImport } from "../src/features/account/importData.js";
 
 assert.throws(() => validateImport(null), /выгрузку/);
 assert.throws(() => validateImport({ subjects: [] }), /не выгрузка/);

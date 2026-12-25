@@ -1,10 +1,10 @@
-import { auth } from "./firebase";
+import { auth } from "../../../api/firebase";
 import {
   saveOralResult as saveRemote,
   listOralResults as listRemote,
   loadOralDone as loadDoneRemote,
   markOralDone as markDoneRemote,
-} from "./api/firestore/egeResults";
+} from "../../../api/firestore/egeResults";
 
 const KEY = "zubrilka:oral-results";
 const scope = () => auth.currentUser?.uid || "anon";

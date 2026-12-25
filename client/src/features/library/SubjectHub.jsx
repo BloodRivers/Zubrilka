@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { Plus, Pin, FlaskConical } from "lucide-react";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import { useAlert } from "../components/Alert";
-import Button from "../components/Button";
-import Modal from "../components/Modal";
-import FieldLabel from "../components/FieldLabel";
-import useLongPress from "../hooks/useLongPress";
-import { GhostNoteCards, useGhostHold } from "../components/Ghost";
-import { averageResultsByTest } from "../progress";
-import Segmented from "../components/Segmented";
-import TestEditModal from "../components/TestEditModal";
-import { listNotes, getSubject, updateNote, deleteNote, setNotePublic, listTestsForSubject, listTextbooks } from "../api/firestore";
-import { listResults } from "../api/firestore/results";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { EASE } from "../../shared/theme/theme";
+import { useAlert } from "../../shared/components/Alert";
+import Button from "../../shared/components/Button";
+import Modal from "../../shared/components/Modal";
+import FieldLabel from "../../shared/components/FieldLabel";
+import useLongPress from "../../shared/hooks/useLongPress";
+import { GhostNoteCards, useGhostHold } from "../../shared/components/Ghost";
+import { averageResultsByTest } from "../quiz/progress";
+import Segmented from "../../shared/components/Segmented";
+import TestEditModal from "../../shared/components/TestEditModal";
+import { listNotes, getSubject, updateNote, deleteNote, setNotePublic, listTestsForSubject, listTextbooks } from "../../api/firestore";
+import { listResults } from "../../api/firestore/results";
 import Textbooks from "./Textbooks";
-import { testSizeLabel, testDifficultyLabel } from "../api/backend";
-import { setScreenTitle } from "../nav";
-import Switch from "../components/Switch";
-import { auth } from "../firebase";
-import { getCachedScreen, setCachedScreen } from "../screenCache";
+import { testSizeLabel, testDifficultyLabel } from "../../api/backend";
+import { setScreenTitle } from "../../app/nav";
+import Switch from "../../shared/components/Switch";
+import { auth } from "../../api/firebase";
+import { getCachedScreen, setCachedScreen } from "../../app/screenCache";
 
 function ToggleRow({ label, hint, on, onToggle, t, style }) {
   return (

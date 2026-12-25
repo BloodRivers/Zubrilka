@@ -1,6 +1,6 @@
 import { doc, getDoc, runTransaction } from "firebase/firestore";
-import { db } from "../../firebase";
-import { dayKey } from "../../progress";
+import { db } from "../firebase";
+import { dayKey } from "../../features/quiz/progress";
 import { uid } from "./core";
 
 /** Текущий дневной счётчик ИИ-запросов пользователя. */

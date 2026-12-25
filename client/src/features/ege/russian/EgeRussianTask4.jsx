@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import { sfx } from "../sfx";
-import { setQuizActive } from "../nav";
-import Stat from "../components/Stat";
-import { TRAINER_LIST } from "../data/ege/trainers";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import { sfx } from "../../../shared/sfx";
+import { setQuizActive } from "../../../app/nav";
+import Stat from "../../../shared/components/Stat";
+import { TRAINER_LIST } from "../../../data/ege/trainers";
 
-import { WORD_BANK } from "../data/ege/russian/task-4/bank.js";
+import { WORD_BANK } from "../../../data/ege/russian/task-4/bank.js";
 
 const VOWELS = "аеёиоуыэюя";
 const TOTAL = WORD_BANK.length;
 
 
-export default function StressTrainer() {
+export default function EgeRussianTask4() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

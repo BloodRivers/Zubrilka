@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { Download, Upload, Camera, Pencil, Check, RotateCw, ChevronRight, Trophy } from "lucide-react";
-import { auth } from "../firebase";
-import { useTheme } from "../theme/ThemeContext";
-import { useAlert } from "../components/Alert";
-import { plural } from "../utils";
-import { Bone, useGhostHold } from "../components/Ghost";
-import Avatar from "../components/Avatar";
-import { exportUserData, importUserData } from "../api/firestore";
-import { getUserProfile, updateUserProfile } from "../api/firestore/profile";
-import { syncLeaderboardEntry, countPublishedContent } from "../api/firestore/library";
-import { listResults } from "../api/firestore/results";
-import { weeklyStats } from "../progress";
-import { downscaleImageFile } from "../api/files";
-import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "../accountDeletion";
-import { getCachedScreen, setCachedScreen } from "../screenCache";
+import { auth } from "../../api/firebase";
+import { useTheme } from "../../shared/theme/ThemeContext";
+import { useAlert } from "../../shared/components/Alert";
+import { plural } from "../../shared/utils/common";
+import { Bone, useGhostHold } from "../../shared/components/Ghost";
+import Avatar from "../../shared/components/Avatar";
+import { exportUserData, importUserData } from "../../api/firestore";
+import { getUserProfile, updateUserProfile } from "../../api/firestore/profile";
+import { syncLeaderboardEntry, countPublishedContent } from "../../api/firestore/library";
+import { listResults } from "../../api/firestore/results";
+import { weeklyStats } from "../quiz/progress";
+import { downscaleImageFile } from "../../api/files";
+import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "./accountDeletion";
+import { getCachedScreen, setCachedScreen } from "../../app/screenCache";
 
 const row = (t) => ({
   padding: "14px 16px",

@@ -1,6 +1,6 @@
 // Геометрия доски: масштаб и ровная линия по Shift. node client/test/whiteboard.test.mjs
 import assert from "node:assert/strict";
-import { clampScale, MAX_SCALE, MIN_SCALE, snapLine } from "../src/utils/whiteboard.js";
+import { clampScale, MAX_SCALE, MIN_SCALE, snapLine } from "../src/shared/utils/whiteboard.js";
 
 assert.equal(clampScale(10), MAX_SCALE);
 assert.equal(clampScale(0.01), MIN_SCALE);

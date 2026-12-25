@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import Segmented from "../components/Segmented";
-import Modal from "../components/Modal";
-import Button from "../components/Button";
-import MarkedAnswer from "../components/MarkedAnswer";
-import WrittenTranscript from "../components/WrittenTranscript";
-import { useAlert } from "../components/Alert";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import Segmented from "../../../shared/components/Segmented";
+import Modal from "../../../shared/components/Modal";
+import Button from "../../../shared/components/Button";
+import MarkedAnswer from "../../../shared/components/MarkedAnswer";
+import WrittenTranscript from "../../../shared/components/WrittenTranscript";
+import { useAlert } from "../../../shared/components/Alert";
 import { Camera, Check, ChevronRight, FileText, Plus, RefreshCw, SlidersHorizontal, X } from "lucide-react";
-import TheoryCard from "../components/TheoryCard";
-import useLongPress from "../hooks/useLongPress";
-import { writtenTaskByNumber } from "../useWritten";
-import { setScreenBack, setScreenTitle } from "../nav";
-import { deleteWrittenResult, saveWrittenResult, listWrittenResults } from "../writtenResults";
-import { downscaleImageFile } from "../api/files";
-import { countEge37Words, gradeWrittenEge37, parseWrittenTask37 } from "../api/backend/ege37";
-import { useAiQueue, Spinner } from "../aiQueue";
-import { fuzzyScore } from "../fuzzy";
+import TheoryCard from "../shared/TheoryCard";
+import useLongPress from "../../../shared/hooks/useLongPress";
+import { writtenTaskByNumber } from "./useWritten";
+import { setScreenBack, setScreenTitle } from "../../../app/nav";
+import { deleteWrittenResult, saveWrittenResult, listWrittenResults } from "./writtenResults";
+import { downscaleImageFile } from "../../../api/files";
+import { countEge37Words, gradeWrittenEge37, parseWrittenTask37 } from "../../../api/backend/ege37";
+import { useAiQueue, Spinner } from "../../../app/aiQueue";
+import { fuzzyScore } from "../../../shared/utils/fuzzy";
 
 function variantTopic(v) {
   return v.subject || v.askAbout || v.title || "";
@@ -60,7 +60,7 @@ function VariantPickerCard({ variant, index, result, onOpen, onDelete, custom = 
   );
 }
 
-export default function WrittenTrainer() {
+export default function EgeEnglishTask37() {
   const { t } = useTheme();
   const { alert } = useAlert();
   const navigate = useNavigate();

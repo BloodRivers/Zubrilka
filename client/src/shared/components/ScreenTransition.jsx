@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { EASE, DURATION } from "../theme/theme";
-import { markScreenEnter } from "../nav";
+import { markScreenEnter } from "../../app/nav";
 
 // Ключ (key) задаёт родитель: один переход пути = одно монтирование экрана.
 // dir: "fwd" | "back".

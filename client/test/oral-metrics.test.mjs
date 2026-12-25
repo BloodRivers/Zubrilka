@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { computeMetrics, levDist, tokenize } from "../src/oralMetrics.js";
+import { computeMetrics, levDist, tokenize } from "../src/features/ege/english/oralMetrics.js";
 
 assert.deepEqual(levDist(["a", "b", "c"], ["a", "b", "c"]), 0);
 assert.deepEqual(levDist(["cat"], ["rat"]), 1);

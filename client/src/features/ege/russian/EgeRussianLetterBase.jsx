@@ -1,16 +1,16 @@
 // Общий тренажёр «впиши пропущенное»: корни (1 буква), ПРЕ-/ПРИ- (3 буквы).
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import Stat from "../components/Stat";
-import TabFade from "../components/TabFade";
-import { TRAINER_LIST } from "../data/ege/trainers";
-import useQuizQueue from "../hooks/useQuizQueue";
-import { setQuizActive } from "../nav";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import Stat from "../../../shared/components/Stat";
+import TabFade from "../../../shared/components/TabFade";
+import { TRAINER_LIST } from "../../../data/ege/trainers";
+import useQuizQueue from "../../quiz/useQuizQueue";
+import { setQuizActive } from "../../../app/nav";
 
 function TheoryGroup({ group: g, t }) {
   return (
@@ -67,7 +67,7 @@ function TheoryGroup({ group: g, t }) {
  * autoSubmit: проверять сразу, когда набрано answerLength букв. Иначе ждать Enter.
  * note: { title, text } — последняя карточка теории.
  */
-export default function LetterTrainer({ id, items, theory, note, hint, answerLength = 1, autoSubmit = false }) {
+export default function EgeRussianLetterBase({ id, items, theory, note, hint, answerLength = 1, autoSubmit = false }) {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

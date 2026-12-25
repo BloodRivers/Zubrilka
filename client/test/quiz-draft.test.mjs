@@ -1,6 +1,6 @@
 // Черновик теста: node client/test/quiz-draft.test.mjs
 import assert from "node:assert/strict";
-import { clearDraft, readDraft, writeDraft } from "../src/quizDraft.js";
+import { clearDraft, readDraft, writeDraft } from "../src/features/quiz/quizDraft.js";
 
 const store = new Map();
 globalThis.sessionStorage = {

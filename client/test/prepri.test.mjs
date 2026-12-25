@@ -1,5 +1,5 @@
 // Данные тренажёра ПРЕ-/ПРИ-: node client/test/prepri.test.mjs
-// PrePriTrainer вставляет ответ в пропуск и сверяет со строкой ошибок, поэтому формат жёсткий.
+// EgeRussianTask10 вставляет ответ в пропуск и сверяет со строкой ошибок, поэтому формат жёсткий.
 import assert from "node:assert/strict";
 import { PREPRI_ITEMS, PREPRI_THEORY } from "../src/data/ege/russian/task-10/index.js";
 

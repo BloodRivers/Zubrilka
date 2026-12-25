@@ -3,36 +3,36 @@ import { createPortal } from "react-dom";
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
-import { claimFeedbackPrompt, updateUserProfile, syncLeaderboardEntry } from "./api/firestore";
-import { ThemeProvider, useTheme } from "./theme/ThemeContext";
-import { AlertProvider, useAlert } from "./components/Alert";
-import ErrorBoundary from "./components/ErrorBoundary";
-import TopBar from "./components/TopBar";
-import ScreenTransition from "./components/ScreenTransition";
-import BottomNav from "./components/BottomNav";
-import BackToTop from "./components/BackToTop";
-import ConsentModal from "./components/ConsentModal";
-import GuestBlock from "./components/GuestBlock";
-import { BootScreen, SplashScreen } from "./components/AppBootScreens";
+import { auth, db } from "../api/firebase";
+import { claimFeedbackPrompt, updateUserProfile, syncLeaderboardEntry } from "../api/firestore";
+import { ThemeProvider, useTheme } from "../shared/theme/ThemeContext";
+import { AlertProvider, useAlert } from "../shared/components/Alert";
+import ErrorBoundary from "../shared/components/ErrorBoundary";
+import TopBar from "../shared/components/TopBar";
+import ScreenTransition from "../shared/components/ScreenTransition";
+import BottomNav from "../shared/components/BottomNav";
+import BackToTop from "../shared/components/BackToTop";
+import ConsentModal from "../shared/components/ConsentModal";
+import GuestBlock from "../shared/components/GuestBlock";
+import { BootScreen, SplashScreen } from "../shared/components/AppBootScreens";
 import { titleFor } from "./appTitle";
 import { rememberTab, backOf, onScreenTitle, isQuizActive, setQuizActive, runScreenBack } from "./nav";
-import { getApiKey, setApiKey } from "./api/ai/settings";
-import { syncAiUsage } from "./api/ai/usage";
-import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "./accountDeletion";
-import { syncPushTokenIfGranted } from "./api/push";
-import UpdateBanner from "./components/UpdateBanner";
+import { getApiKey, setApiKey } from "../api/ai/settings";
+import { syncAiUsage } from "../api/ai/usage";
+import { ACCOUNT_NEEDS_RELOGIN, deleteCurrentAccount } from "../features/account/accountDeletion";
+import { syncPushTokenIfGranted } from "../api/push";
+import UpdateBanner from "../shared/components/UpdateBanner";
 import { AiQueueProvider } from "./aiQueue";
-import Snow from "./components/Snow";
-import FeedbackPrompt from "./components/FeedbackPrompt";
-import { showSnowOn } from "./snow";
-import { DAILY_QUOTE } from "./data/quotes";
-import { GhostAccordion, GhostList, GhostNote, GhostQuiz, GhostSubject } from "./components/Ghost";
-import { USE_SUBJECTS } from "./data/ege/catalog";
+import Snow from "../shared/components/Snow";
+import FeedbackPrompt from "../shared/components/FeedbackPrompt";
+import { showSnowOn } from "../shared/snow";
+import { DAILY_QUOTE } from "../data/quotes";
+import { GhostAccordion, GhostList, GhostNote, GhostQuiz, GhostSubject } from "../shared/components/Ghost";
+import { USE_SUBJECTS } from "../data/ege/catalog";
 import {
   Account, Changelog, Leaderboard, Legal, Library, Login, NewNote, NoteDetail, NotFound,
-  OralBank, OralTask, Quiz, Results, Settings, SubjectHub, Subjects, TextbookReader,
-  Trainer, UseHub, UserProfile, WrittenTrainer, prefetchAppPages,
+  EgeEnglishOralBank, EgeEnglishOralTask, Quiz, Results, Settings, SubjectHub, Subjects, TextbookReader,
+  EgeTrainerRouter, EgeHub, UserProfile, EgeEnglishTask37, prefetchAppPages,
 } from "./appPages";
 
 // Пока грузится чанк ленивого экрана, показываем тот же скелетон, что и сам экран.
@@ -488,18 +488,18 @@ function Shell() {
               <Route path="/login" element={<Login />} />
               <Route path="/" element={<Subjects />} />
               <Route path="/changelog" element={<Changelog />} />
-              <Route path="/ege/math-profile/task-13" element={<Trainer slug="math-equations" />} />
-              <Route path="/ege/math-profile/task-15" element={<Trainer slug="math-inequalities" />} />
-              <Route path="/ege/:subject/:task/:slug/:level" element={<Trainer />} />
-              <Route path="/ege/:subject/:task/:slug" element={<Trainer />} />
-              <Route path="/ege/:subject/:task" element={<Trainer />} />
-              <Route path="/trainer/:slug/:level" element={<Trainer />} />
-              <Route path="/trainer/:slug" element={<Trainer />} />
-              <Route path="/ege/:slug" element={<UseHub />} />
-              <Route path="/ege/english/oral/:task/:variant" element={<OralTask />} />
-              <Route path="/ege/english/oral/:task" element={<OralBank />} />
-              <Route path="/ege/english/written/:task/:variant" element={<WrittenTrainer />} />
-              <Route path="/ege/english/written/:task" element={<WrittenTrainer />} />
+              <Route path="/ege/math-profile/task-13" element={<EgeTrainerRouter slug="math-equations" />} />
+              <Route path="/ege/math-profile/task-15" element={<EgeTrainerRouter slug="math-inequalities" />} />
+              <Route path="/ege/:subject/:task/:slug/:level" element={<EgeTrainerRouter />} />
+              <Route path="/ege/:subject/:task/:slug" element={<EgeTrainerRouter />} />
+              <Route path="/ege/:subject/:task" element={<EgeTrainerRouter />} />
+              <Route path="/trainer/:slug/:level" element={<EgeTrainerRouter />} />
+              <Route path="/trainer/:slug" element={<EgeTrainerRouter />} />
+              <Route path="/ege/:slug" element={<EgeHub />} />
+              <Route path="/ege/english/oral/:task/:variant" element={<EgeEnglishOralTask />} />
+              <Route path="/ege/english/oral/:task" element={<EgeEnglishOralBank />} />
+              <Route path="/ege/english/written/:task/:variant" element={<EgeEnglishTask37 />} />
+              <Route path="/ege/english/written/:task" element={<EgeEnglishTask37 />} />
               <Route path="/account" element={isGuest ? <GuestBlock /> : <Account />} />
               <Route path="/leaderboard" element={isGuest ? <GuestBlock /> : <Leaderboard />} />
               <Route path="/library" element={<Library />} />

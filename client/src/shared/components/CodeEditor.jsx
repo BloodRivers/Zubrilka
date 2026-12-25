@@ -15,7 +15,7 @@ import {
   tokenize,
   tokenLines,
   wordBefore,
-} from "../codeEditorCore";
+} from "../utils/codeEditorCore";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const PLACEHOLDER = "# Напиши решение на Python и выведи через print(...)";

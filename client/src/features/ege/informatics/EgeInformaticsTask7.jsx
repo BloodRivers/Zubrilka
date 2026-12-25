@@ -1,8 +1,8 @@
-import { useTheme } from "../theme/ThemeContext";
-import { shuffle } from "../utils";
-import useTaskTrainer from "../hooks/useTaskTrainer";
-import { AnswerRow, MONO, TaskCard, TaskTrainerShell } from "../components/TaskTrainer";
-import { THEORY, generateTask7, checkTask7 } from "../data/ege/informatics/task-7";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import { shuffle } from "../../../shared/utils/common";
+import useEgeInformatics from "./useEgeInformatics";
+import { AnswerRow, MONO, TaskCard, TaskTrainerShell } from "./EgeInformaticsBase";
+import { THEORY, generateTask7, checkTask7 } from "../../../data/ege/informatics/task-7";
 
 const TOTAL = 10;
 const OPTIONS = {
@@ -25,9 +25,9 @@ function TaskQuestion({ text, color, background }) {
   );
 }
 
-export default function InformaticsTask7Trainer() {
+export default function EgeInformaticsTask7() {
   const { t } = useTheme();
-  const trainer = useTaskTrainer(OPTIONS);
+  const trainer = useEgeInformatics(OPTIONS);
 
   return (
     <TaskTrainerShell trainer={trainer} theory={THEORY} total={TOTAL}>

@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import ProgressBar from "../components/ProgressBar";
-import TrainerDone from "../components/TrainerDone";
-import Button from "../components/Button";
-import Segmented from "../components/Segmented";
-import TheoryCard from "../components/TheoryCard";
-import Stat from "../components/Stat";
-import TabFade from "../components/TabFade";
-import { TRAINER_LIST } from "../data/ege/trainers";
-import useQuizQueue from "../hooks/useQuizQueue";
-import { setQuizActive } from "../nav";
-import { NN_ITEMS, NN_THEORY } from "../data/ege/russian/task-15";
+import { useTheme } from "../../../shared/theme/ThemeContext";
+import ProgressBar from "../../../shared/components/ProgressBar";
+import TrainerDone from "../shared/TrainerDone";
+import Button from "../../../shared/components/Button";
+import Segmented from "../../../shared/components/Segmented";
+import TheoryCard from "../shared/TheoryCard";
+import Stat from "../../../shared/components/Stat";
+import TabFade from "../../../shared/components/TabFade";
+import { TRAINER_LIST } from "../../../data/ege/trainers";
+import useQuizQueue from "../../quiz/useQuizQueue";
+import { setQuizActive } from "../../../app/nav";
+import { NN_ITEMS, NN_THEORY } from "../../../data/ege/russian/task-15";
 
 const TOTAL = NN_ITEMS.length;
 
-export default function NnTrainer() {
+export default function EgeRussianTask15() {
   const { t } = useTheme();
   const navigate = useNavigate();
   const { slug } = useParams();

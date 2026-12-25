@@ -1,10 +1,10 @@
 import { deleteUser, signOut } from "firebase/auth";
-import { auth } from "./firebase";
-import { clearApiKeyForUser } from "./api/ai/settings";
-import { deleteAllUserData } from "./api/firestore";
-import { hasRecentLogin } from "./api/firestore/profile";
-import { deleteBookPdf } from "./bookStore";
-import { clearMathSolvedLocal, deleteMathBoardsForUser } from "./mathBoardStore";
+import { auth } from "../../api/firebase";
+import { clearApiKeyForUser } from "../../api/ai/settings";
+import { deleteAllUserData } from "../../api/firestore";
+import { hasRecentLogin } from "../../api/firestore/profile";
+import { deleteBookPdf } from "../library/bookStore";
+import { clearMathSolvedLocal, deleteMathBoardsForUser } from "../ege/math-profile/mathBoardStore";
 
 export const ACCOUNT_NEEDS_RELOGIN = "account/needs-recent-login";
 

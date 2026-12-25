@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
-import { EASE } from "../theme/theme";
-import Button from "../components/Button";
+import { useTheme } from "../shared/theme/ThemeContext";
+import { EASE } from "../shared/theme/theme";
+import Button from "../shared/components/Button";
 
 export default function NotFound() {
   const { t } = useTheme();

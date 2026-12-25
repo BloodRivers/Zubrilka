@@ -1,8 +1,8 @@
 import { Check, Minus, X } from "lucide-react";
-import MathText from "./MathText";
-import Button from "./Button";
-import MarkedAnswer from "./MarkedAnswer";
-import { EASE } from "../theme/theme";
+import MathText from "../../shared/components/MathText";
+import Button from "../../shared/components/Button";
+import MarkedAnswer from "../../shared/components/MarkedAnswer";
+import { EASE } from "../../shared/theme/theme";
 
 export function QuizChoiceScreen({
   t, q, qIndex, total, picked, multiPick, setMultiPick, pickSingle, flash,
