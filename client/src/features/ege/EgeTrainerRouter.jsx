@@ -12,10 +12,12 @@ import EgeRussianTask10 from "./russian/EgeRussianTask10";
 import EgeRussianTask15 from "./russian/EgeRussianTask15";
 import EgeRussianTask22 from "./russian/EgeRussianTask22";
 import EgeInformaticsTask1 from "./informatics/EgeInformaticsTask1";
+import EgeInformaticsTask3 from "./informatics/EgeInformaticsTask3";
 import EgeInformaticsTask4 from "./informatics/EgeInformaticsTask4";
 import EgeInformaticsTask2 from "./informatics/EgeInformaticsTask2";
 import EgeInformaticsTask5 from "./informatics/EgeInformaticsTask5";
 import EgeInformaticsTask7 from "./informatics/EgeInformaticsTask7";
+import EgeInformaticsTask8 from "./informatics/EgeInformaticsTask8";
 import EgeInformaticsTask16 from "./informatics/EgeInformaticsTask16";
 import EgeMathProfileTask13 from "./math-profile/EgeMathProfileTask13";
 import EgeMathProfileTask15 from "./math-profile/EgeMathProfileTask15";
@@ -52,9 +54,11 @@ const VIEWS = {
   "expressive-means": EgeRussianTask22,
   "inf-task1": EgeInformaticsTask1,
   "inf-task2": EgeInformaticsTask2,
+  "inf-task3": EgeInformaticsTask3,
   "inf-task4": EgeInformaticsTask4,
   "inf-task5": EgeInformaticsTask5,
   "inf-task7": EgeInformaticsTask7,
+  "inf-task8": EgeInformaticsTask8,
   "inf-task16": EgeInformaticsTask16,
   "math-equations": EgeMathProfileTask13,
   "math-inequalities": EgeMathProfileTask15,

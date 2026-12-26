@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { useTheme } from "../../../shared/theme/ThemeContext";
 import Button from "../../../shared/components/Button";
 import Dropdown from "../../../shared/components/Dropdown";
@@ -7,13 +8,12 @@ import TabFade from "../../../shared/components/TabFade";
 import TheoryCard from "../shared/TheoryCard";
 import { sfx } from "../../../shared/sfx";
 import { setQuizActive } from "../../../app/nav";
-import { THEORY, N, KINDS, VIEW, toPx, buildTable, degrees, mappings, generate, randomSeed } from "../../../data/ege/informatics/task-1";
+import { THEORY, N, KINDS, VIEW, toPx, buildTable, mappings, generate, randomSeed } from "../../../data/ege/informatics/task-1";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 const ROW_HEAD = 68;
 const CELL = 44;
-const COUNT_COL = 44;
 
 const KIND_LABEL = { length: "Длина дороги", sum: "Сумма двух дорог", pair: "Неоднозначное соответствие" };
 const ARIA_LABEL = { length: "Длина дороги", sum: "Сумма длин дорог", pair: "Два номера по возрастанию" };
@@ -99,7 +99,7 @@ function LetterSelect({ n, letters, labels, onLabel, fill = false, locked = fals
   );
 }
 
-function AdjTable({ table, t, counts, marks, stars, letters, labels, onLabel, locked, wrongNums }) {
+function AdjTable({ table, t, marks, stars, letters, labels, onLabel, locked, wrongNums }) {
   const numbers = Array.from({ length: N }, (_, i) => i + 1);
   const cell = { boxSizing: "border-box", padding: 0, height: 40, textAlign: "center", fontFamily: MONO, fontSize: 13 };
   const head = { ...cell, fontWeight: 700, color: t.sub, background: t.raised };
@@ -107,7 +107,7 @@ function AdjTable({ table, t, counts, marks, stars, letters, labels, onLabel, lo
   const isMark = (i, j) => marks.some(([a, b]) => (i === a && j === b) || (i === b && j === a));
 
   return (
-    <div style={{ overflowX: "auto", width: ROW_HEAD + N * CELL + (counts ? COUNT_COL : 0), maxWidth: "100%" }}>
+    <div style={{ overflowX: "auto", width: ROW_HEAD + N * CELL, maxWidth: "100%" }}>
       <table
         style={{
           width: "100%",
@@ -125,14 +125,13 @@ function AdjTable({ table, t, counts, marks, stars, letters, labels, onLabel, lo
           <tr>
             <th style={{ ...head, width: ROW_HEAD, borderBottom: line, borderRight: line }} />
             {numbers.map((n) => (
-              <th key={n} style={{ ...head, padding: "8px 0", borderBottom: line, borderRight: n === N && !counts ? "none" : line }}>
+              <th key={n} style={{ ...head, padding: "8px 0", borderBottom: line, borderRight: n === N ? "none" : line }}>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, padding: "0 5px" }}>
                   <span style={{ textAlign: "center" }}>{n}</span>
                   <LetterSelect n={n} letters={letters} labels={labels} onLabel={onLabel} fill locked={locked} wrong={wrongNums.has(n)} />
                 </div>
               </th>
             ))}
-            {counts && <th style={{ ...head, width: COUNT_COL, borderBottom: line, fontSize: 11 }}>связей</th>}
           </tr>
         </thead>
         <tbody>
@@ -155,15 +154,12 @@ function AdjTable({ table, t, counts, marks, stars, letters, labels, onLabel, lo
                       fontWeight: isMark(i, j) ? 700 : 400,
                       boxShadow: isMark(i, j) ? `inset 0 0 0 2px ${t.success}` : "none",
                       borderBottom: bottom,
-                      borderRight: j === N - 1 && !counts ? "none" : line,
+                      borderRight: j === N - 1 ? "none" : line,
                     }}
                   >
                     {w ? (stars ? "*" : w) : "\u00a0"}
                   </td>
                 ))}
-                {counts && (
-                  <td style={{ ...cell, color: t.sub, borderBottom: bottom, borderLeft: line }}>{counts[i]}</td>
-                )}
               </tr>
             );
           })}
@@ -181,7 +177,6 @@ export default function EgeInformaticsTask1() {
   const [task, setTask] = useState(null);
   const [input, setInput] = useState("");
   const [verdict, setVerdict] = useState(null);
-  const [hint, setHint] = useState(false);
   const [labels, setLabels] = useState({});
 
   const table = useMemo(() => (task ? buildTable(task) : null), [task]);
@@ -207,7 +202,6 @@ export default function EgeInformaticsTask1() {
     setTask(newTask());
     setInput("");
     setVerdict(null);
-    setHint(false);
     setLabels({});
     focus();
   };
@@ -239,11 +233,6 @@ export default function EgeInformaticsTask1() {
     sfx.wrong();
     setVerdict({ ok: false });
     inputRef.current?.select();
-  };
-
-  const showHint = () => {
-    if (hint || verdict?.ok) return;
-    setHint(true);
   };
 
   // Буква относится к одному пункту: выбор занятой буквы снимает её с прежнего номера.
@@ -290,8 +279,6 @@ export default function EgeInformaticsTask1() {
   }
 
   const letters = task?.letters || [];
-  const deg = task ? degrees(task) : null;
-  const counts = table ? table.map((row) => row.filter(Boolean).length) : null;
   const ask = task ? task.ask : [];
   const range = letters.length ? `${letters[0]}–${letters[N - 1]}` : "";
   const cellOf = (a, b) => [task.numbering[a] - 1, task.numbering[b] - 1];
@@ -343,24 +330,16 @@ export default function EgeInformaticsTask1() {
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 32, alignItems: "flex-start", justifyContent: "center" }}>
               <div style={{ flex: "0 1 auto", minWidth: 0, maxWidth: "100%" }}>
-                <AdjTable table={table} t={t} counts={hint ? counts : null} marks={marks} stars={!task.weighted} letters={letters} labels={shownLabels} onLabel={setLabel} locked={!!verdict?.ok} wrongNums={wrongNums} />
+                <AdjTable table={table} t={t} marks={marks} stars={!task.weighted} letters={letters} labels={shownLabels} onLabel={setLabel} locked={!!verdict?.ok} wrongNums={wrongNums} />
               </div>
               <div style={{ flex: "0 1 420px", minWidth: 0 }}>
                 <GraphView task={task} t={t} />
               </div>
             </div>
 
-            {hint && (
-              <div style={{ marginTop: 14, padding: "10px 12px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.raised, color: t.sub, fontSize: 12, lineHeight: 1.6 }}>
-                Число дорог у пунктов на схеме: {letters.map((l) => `${l} ${deg[l]}`).join(", ")}. Найди строки таблицы с таким же числом связей.
-                {task.kind === "pair" && " Если у двух пунктов одинаковые соседи, их номера можно поменять местами. Ответ от этого не меняется."}
-              </div>
-            )}
-
             <div style={{ height: 1, background: t.border, margin: "18px 0 14px" }} />
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ color: t.sub, fontSize: 13, flex: "0 0 auto" }}>Ответ</span>
               <input
                 ref={inputRef}
                 value={input}
@@ -393,7 +372,7 @@ export default function EgeInformaticsTask1() {
                   caretColor: t.text,
                   boxSizing: "border-box",
                 }}
-                placeholder={task.kind === "pair" ? "??" : "?"}
+                placeholder="Ответ"
               />
               <Button
                 onClick={submit}
@@ -401,6 +380,15 @@ export default function EgeInformaticsTask1() {
                 style={{ width: "auto", flex: "0 0 auto", padding: "0 20px", height: 44, fontSize: 14 }}
               >
                 {verdict?.ok ? "Дальше" : "Проверить"}
+              </Button>
+              <Button
+                variant="dashed"
+                onClick={reset}
+                aria-label="Новое случайное задание"
+                title="Новое случайное задание"
+                style={{ width: "auto", flex: "0 0 auto", padding: "0 16px", height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+              >
+                <RefreshCw size={18} />
               </Button>
             </div>
 
@@ -412,17 +400,6 @@ export default function EgeInformaticsTask1() {
               )}
             </div>
 
-            {!hint && !verdict?.ok && (
-              <div style={{ marginTop: 8, textAlign: "center" }}>
-                <Button
-                  variant="dashed"
-                  onClick={showHint}
-                  style={{ width: "auto", padding: "0 16px", height: 36, fontSize: 13 }}
-                >
-                  Подсказка
-                </Button>
-              </div>
-            )}
           </div>
         ) : null}
       </TabFade>
